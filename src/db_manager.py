@@ -45,7 +45,9 @@ class DatabaseConnection:
             return
         if type(self) is DatabaseConnection:
             self._config: DatabaseConfig = config or load_config()
-            self._connections: dict[str, Any] = {}
+            # Key connections by (thread_id, schema_alias) so concurrent Streamlit
+            # script-runner threads never share one CMySQLConnection socket.
+            self._connections: dict[tuple[int, str], Any] = {}
             self._conn_lock: threading.Lock = threading.Lock()
             self._last_rowcount: int = 0
             self._initialized = True
@@ -114,13 +116,14 @@ class DatabaseConnection:
             ) from exc
 
     def get_connection(self, schema: str = "oltp") -> Any:
-        """Return an active reusable connection for ``schema``, reconnecting if stale."""
+        """Return an active reusable connection for the current thread and ``schema``."""
         singleton = self.db
         key = str(schema).strip().lower()
         singleton.config.schema_name(key)  # Validate schema alias early
+        conn_key = (threading.get_ident(), key)
 
         with singleton._conn_lock:
-            conn = singleton._connections.get(key)
+            conn = singleton._connections.get(conn_key)
             if conn is not None:
                 try:
                     if conn.is_connected():
@@ -132,10 +135,10 @@ class DatabaseConnection:
                     conn.close()
                 except Exception:
                     pass
-                singleton._connections.pop(key, None)
+                singleton._connections.pop(conn_key, None)
 
             new_conn = singleton._open_connection(key)
-            singleton._connections[key] = new_conn
+            singleton._connections[conn_key] = new_conn
             return new_conn
 
     @contextmanager
@@ -180,6 +183,8 @@ class DatabaseConnection:
         schema: str = "oltp",
     ) -> list[dict[str, Any]]:
         """Execute a parameterized SELECT query and return rows as dictionaries."""
+        conn = self.get_connection(schema=schema)
+        was_in_tx = bool(getattr(conn, "in_transaction", False))
         with self.get_cursor(schema=schema, dictionary=True) as cursor:
             try:
                 cursor.execute(sql, params or ())
@@ -187,6 +192,14 @@ class DatabaseConnection:
             except MySQLError as exc:
                 logger.error("Query execution failed on schema '%s': %s", schema, exc.msg)
                 raise DatabaseError(f"Query failed on schema '{schema}': {exc.msg}") from exc
+            finally:
+                # End any implicit REPEATABLE READ snapshot opened by this SELECT so
+                # subsequent reads on the same thread see commits made by other threads.
+                if not was_in_tx and bool(getattr(conn, "in_transaction", False)):
+                    try:
+                        conn.rollback()
+                    except MySQLError:
+                        pass
 
     def execute_write(
         self,
@@ -243,26 +256,27 @@ class DatabaseConnection:
             cursor.close()
 
     def close(self, schema: str | None = None) -> None:
-        """Close the connection for a specific schema, or all connections if None."""
+        """Close connections for a specific schema (all threads), or all connections if None."""
         if schema is None:
             self.close_all()
             return
         singleton = self.db
         key = str(schema).strip().lower()
         with singleton._conn_lock:
-            conn = singleton._connections.pop(key, None)
-            if conn is not None:
-                try:
-                    if conn.is_connected():
-                        conn.close()
-                except MySQLError:
-                    pass
+            for conn_key in [k for k in singleton._connections if k[1] == key]:
+                conn = singleton._connections.pop(conn_key, None)
+                if conn is not None:
+                    try:
+                        if conn.is_connected():
+                            conn.close()
+                    except MySQLError:
+                        pass
 
     def close_all(self) -> None:
-        """Close all managed MySQL connections cleanly."""
+        """Close all managed MySQL connections cleanly across all threads."""
         singleton = self.db
         with singleton._conn_lock:
-            for key, conn in list(singleton._connections.items()):
+            for (_, key), conn in list(singleton._connections.items()):
                 try:
                     if conn.is_connected():
                         conn.close()

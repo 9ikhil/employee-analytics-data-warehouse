@@ -133,6 +133,34 @@ def test_connection_and_write_error_handling_masks_password() -> None:
         mock_cursor.close.assert_called_once()
 
 
+def test_thread_isolated_connections_per_schema() -> None:
+    """Concurrent threads (e.g. Streamlit reruns) must not share one MySQL socket."""
+    import threading
+
+    cfg = DatabaseConfig(host="localhost", port=3306, user="u", password="p")
+    db = DatabaseConnection.get_instance(config=cfg)
+
+    conn_a, conn_b = MagicMock(), MagicMock()
+    conn_a.is_connected.return_value = True
+    conn_b.is_connected.return_value = True
+    seen: list[object] = []
+
+    with patch("src.db_manager.mysql.connector.connect", side_effect=[conn_a, conn_b]):
+        c_main_1 = db.get_connection("dwh")
+        c_main_2 = db.get_connection("dwh")
+        assert c_main_1 is c_main_2
+
+        t = threading.Thread(target=lambda: seen.append(db.get_connection("dwh")))
+        t.start()
+        t.join()
+        assert len(seen) == 1
+        assert seen[0] is not c_main_1
+
+    db.close_all()
+    conn_a.close.assert_called_once()
+    conn_b.close.assert_called_once()
+
+
 # -----------------------------------------------------------------------------
 # Entity tests
 # -----------------------------------------------------------------------------
@@ -209,4 +237,34 @@ def test_live_database_connection_singleton_query() -> None:
     db = DatabaseConnection.get_instance()
     rows = db.execute_query("SELECT COUNT(*) AS cnt FROM Dim_Department", schema="dwh")
     assert rows == [{"cnt": 3}]
+    db.close_all()
+
+
+def test_execute_query_closes_implicit_read_snapshot() -> None:
+    cfg = DatabaseConfig(host="localhost", port=3306, user="root", password="secret")
+    db = DatabaseConnection(config=cfg)
+
+    cur = MagicMock()
+    cur.fetchall.return_value = [{"cnt": 1}]
+    conn = MagicMock()
+    conn.is_connected.return_value = True
+    conn.in_transaction = False
+    conn.cursor.return_value = cur
+
+    def _mark_in_tx(*_args: object, **_kwargs: object) -> None:
+        conn.in_transaction = True
+
+    cur.execute.side_effect = _mark_in_tx
+
+    with patch("src.db_manager.mysql.connector.connect", return_value=conn):
+        rows = db.execute_query("SELECT COUNT(*) AS cnt FROM Departments", schema="oltp")
+        assert rows == [{"cnt": 1}]
+        conn.rollback.assert_called_once()
+
+        # When a caller already has an active transaction, execute_query must not roll it back.
+        conn.rollback.reset_mock()
+        conn.in_transaction = True
+        db.execute_query("SELECT COUNT(*) AS cnt FROM Departments", schema="oltp")
+        conn.rollback.assert_not_called()
+
     db.close_all()
