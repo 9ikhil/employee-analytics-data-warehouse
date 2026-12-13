@@ -1,0 +1,28 @@
+flowchart LR
+    USER["End User Browser (Desktop / Mobile)"]
+    GIT["GitHub Repo: PrathamKar20/employee-analytics-data-warehouse (branch: main)"]
+
+    subgraph ST["Streamlit Community Cloud (share.streamlit.io)"]
+        SEC["App Secrets (USE_MOCK=0 or 1, DB credentials)"]
+        APP["app/streamlit_app.py + shell.py (Session Cache & Error Redaction)"]
+        FAC["src/factory.py -> get_managers()"]
+        MOCK["USE_MOCK=1: Mock*Managers + _DemoStore (RAM)"]
+        REAL["USE_MOCK=0: DatabaseConnection Singleton (thread_id, schema)"]
+        SEC --> APP --> FAC
+        FAC -->|"Demo"| MOCK
+        FAC -->|"Real"| REAL
+    end
+
+    subgraph RW["Railway Cloud MySQL (Public TCP Proxy)"]
+        PROXY["shortline.proxy.rlwy.net:59533"]
+        DB["employee_staging, employee_oltp, employee_dwh (100k employees, 146,754 SCD2, 100k facts)"]
+        PROXY --> DB
+    end
+
+    DEV["Local Windows Workstation (.venv, MySQL 8.0.46, 85 pytest tests)"]
+
+    USER <-->|"HTTPS / WebSocket"| APP
+    GIT -->|"Deploy main"| ST
+    REAL <-->|"TCP SQL"| PROXY
+    DEV -->|"git push"| GIT
+    DEV -.->|"One-time DB migration"| PROXY

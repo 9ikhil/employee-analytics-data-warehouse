@@ -1,0 +1,119 @@
+<mxfile host="app.diagrams.net" modified="2026-12-13T13:18:00.000Z" agent="Antigravity" version="24.7.17">
+  <diagram id="enterprise-arch" name="Complete Enterprise System Architecture">
+    <mxGraphModel dx="1480" dy="960" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1440" pageHeight="960" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <!-- Title -->
+        <mxCell id="ent_title" value="Complete Enterprise System Architecture — End-to-End Data &amp; Application Pipeline" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fontSize=15;fillColor=#f5f5f5;strokeColor=#666666;fontColor=#111827;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="1360" height="44" as="geometry"/>
+        </mxCell>
+
+        <!-- Layer 1: Data Sources & Synthesis -->
+        <mxCell id="grp_ingest" value="1. Source &amp; Data Synthesis (synthesizer/)" style="swimlane;fontStyle=1;startSize=28;fillColor=#f5f5f5;strokeColor=#666666;fontColor=#111827;" vertex="1" parent="1">
+          <mxGeometry x="40" y="90" width="300" height="230" as="geometry"/>
+        </mxCell>
+        <mxCell id="src_ibm" value="Raw IBM HR CSV&#xa;WA_Fn-UseC_-HR-Employee-Attrition.csv&#xa;(1,470 rows, 35 columns)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontColor=#111827;fontSize=12;" vertex="1" parent="grp_ingest">
+          <mxGeometry x="20" y="42" width="260" height="58" as="geometry"/>
+        </mxCell>
+        <mxCell id="src_synth" value="synthesize.py &amp; load_staging.py&#xa;Scales to 100k employees + Faker names&#xa;+ 46,754 career-change history rows" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#111827;fontSize=12;" vertex="1" parent="grp_ingest">
+          <mxGeometry x="20" y="130" width="260" height="72" as="geometry"/>
+        </mxCell>
+        <mxCell id="arr_ibm_synth" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="grp_ingest" source="src_ibm" target="src_synth">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <!-- Layer 2: MySQL Staging -->
+        <mxCell id="grp_stg" value="2. MySQL Staging (employee_staging)" style="swimlane;fontStyle=1;startSize=28;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#111827;" vertex="1" parent="1">
+          <mxGeometry x="390" y="90" width="290" height="230" as="geometry"/>
+        </mxCell>
+        <mxCell id="stg_tbls" value="01_ddl_staging.sql&#xa;- stg_ibm_employees (100,000 rows, 37 cols)&#xa;- stg_employee_history (46,754 rows)&#xa;&#xa;Raw landing tables with UNIQUE(EmployeeNumber)&#xa;and no FKs for fast batch reloads." style="rounded=1;whiteSpace=wrap;html=1;align=left;spacingLeft=10;fillColor=#ffffff;strokeColor=#d6b656;fontColor=#111827;fontSize=12;" vertex="1" parent="grp_stg">
+          <mxGeometry x="15" y="45" width="260" height="160" as="geometry"/>
+        </mxCell>
+
+        <!-- Layer 3: MySQL OLTP -->
+        <mxCell id="grp_oltp" value="3. MySQL Operational DB (employee_oltp)" style="swimlane;fontStyle=1;startSize=28;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#111827;" vertex="1" parent="1">
+          <mxGeometry x="730" y="90" width="320" height="230" as="geometry"/>
+        </mxCell>
+        <mxCell id="oltp_tbls" value="02_ddl_oltp.sql + 04 / 04b SQL Loads&#xa;- Departments (3)&#xa;- Employees (100,000)&#xa;- Employee_History (46,754, append-only)&#xa;- Projects (18)&#xa;- Assignments (90,130)&#xa;- Reviews (100,000)" style="rounded=1;whiteSpace=wrap;html=1;align=left;spacingLeft=10;fillColor=#ffffff;strokeColor=#6c8ebf;fontColor=#111827;fontSize=12;" vertex="1" parent="grp_oltp">
+          <mxGeometry x="15" y="42" width="290" height="165" as="geometry"/>
+        </mxCell>
+
+        <!-- Layer 4: SQL ETL & Star Schema DWH -->
+        <mxCell id="grp_etl" value="4. SQL ETL Procedures &amp; Star Schema DWH (employee_dwh)" style="swimlane;fontStyle=1;startSize=28;fillColor=#ffe6cc;strokeColor=#d79b00;fontColor=#111827;" vertex="1" parent="1">
+          <mxGeometry x="730" y="380" width="670" height="250" as="geometry"/>
+        </mxCell>
+        <mxCell id="etl_procs" value="Stored Procedures (05, 06, 07)&#xa;sp_run_full_etl():&#xa;1. sp_load_dim_department()&#xa;2. sp_load_dim_project()&#xa;3. sp_scd2_dim_employee()&#xa;   &amp; sp_scd2_dim_employee_single(id)&#xa;4. sp_load_fact_reviews()" style="rounded=1;whiteSpace=wrap;html=1;align=left;spacingLeft=10;fillColor=#fffaf0;strokeColor=#d79b00;fontColor=#111827;fontSize=12;" vertex="1" parent="grp_etl">
+          <mxGeometry x="18" y="45" width="250" height="180" as="geometry"/>
+        </mxCell>
+        <mxCell id="dwh_star" value="Star Schema Tables (03 + 09)&#xa;- Dim_Department (3)&#xa;- Dim_Project (19; -1 = No Project)&#xa;- Dim_Date (7,670 days: 2015..2035)&#xa;- Dim_Employee SCD2 (146,754 rows)&#xa;- Fact_PerformanceReviews (100,000)" style="rounded=1;whiteSpace=wrap;html=1;align=left;spacingLeft=10;fillColor=#ffffff;strokeColor=#d79b00;fontColor=#111827;fontSize=12;" vertex="1" parent="grp_etl">
+          <mxGeometry x="295" y="45" width="235" height="130" as="geometry"/>
+        </mxCell>
+        <mxCell id="dwh_views" value="7 Views (08_analytics_queries.sql)&#xa;vw_kpi_summary, vw_kpi_by_department,&#xa;vw_yoy_performance_trend (LAG),&#xa;vw_top_performers_by_department (DENSE_RANK),&#xa;vw_attrition_risk_by_department,&#xa;vw_project_bottlenecks, vw_employee_scd_history" style="rounded=1;whiteSpace=wrap;html=1;align=left;spacingLeft=8;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#111827;fontSize=11;" vertex="1" parent="grp_etl">
+          <mxGeometry x="295" y="185" width="355" height="55" as="geometry"/>
+        </mxCell>
+
+        <!-- Layer 5: Python OOP Backend -->
+        <mxCell id="grp_py" value="5. Python OOP Backend &amp; Validation Layer (src/)" style="swimlane;fontStyle=1;startSize=28;fillColor=#e1d5e7;strokeColor=#9673a6;fontColor=#111827;" vertex="1" parent="1">
+          <mxGeometry x="40" y="380" width="640" height="250" as="geometry"/>
+        </mxCell>
+        <mxCell id="py_cfg_db" value="config.py + db_manager.py&#xa;DatabaseConnection Singleton&#xa;Thread-isolated (thread_id, schema)&#xa;transactions + rollback cleanup" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#9673a6;fontColor=#111827;fontSize=12;" vertex="1" parent="grp_py">
+          <mxGeometry x="20" y="45" width="215" height="95" as="geometry"/>
+        </mxCell>
+        <mxCell id="py_ent" value="entities/ (_helpers.py)&#xa;Employee, Project, Review&#xa;Ratings, dates &amp; overlap rules" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#9673a6;fontColor=#111827;fontSize=12;" vertex="1" parent="grp_py">
+          <mxGeometry x="20" y="155" width="215" height="75" as="geometry"/>
+        </mxCell>
+        <mxCell id="py_mgrs" value="managers/ (BaseManager subclasses)&#xa;- EmployeeManager (OLTP + SCD2 single sync)&#xa;- ProjectManager (Projects + FOR UPDATE assigns)&#xa;- ReviewManager (Reviews + Dim_Date checks)&#xa;- AnalyticsManager (Read-only DWH views)" style="rounded=1;whiteSpace=wrap;html=1;align=left;spacingLeft=10;fillColor=#ffffff;strokeColor=#9673a6;fontColor=#111827;fontSize=12;" vertex="1" parent="grp_py">
+          <mxGeometry x="260" y="45" width="360" height="115" as="geometry"/>
+        </mxCell>
+        <mxCell id="py_factory" value="factory.py + mocks/mock_managers.py&#xa;get_managers(): USE_MOCK=0 -&gt; MySQL Managers&#xa;USE_MOCK=1 -&gt; Mock*Managers (_DemoStore RAM)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#111827;fontSize=12;" vertex="1" parent="grp_py">
+          <mxGeometry x="260" y="172" width="360" height="60" as="geometry"/>
+        </mxCell>
+
+        <!-- Layer 6: Streamlit UI -->
+        <mxCell id="grp_ui" value="6. Streamlit Multipage Web Application (app/)" style="swimlane;fontStyle=1;startSize=28;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#111827;" vertex="1" parent="1">
+          <mxGeometry x="40" y="690" width="1360" height="130" as="geometry"/>
+        </mxCell>
+        <mxCell id="ui_shell" value="streamlit_app.py + shell.py&#xa;st.navigation &amp; st.session_state cache" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontColor=#111827;fontSize=12;" vertex="1" parent="grp_ui">
+          <mxGeometry x="20" y="45" width="230" height="65" as="geometry"/>
+        </mxCell>
+        <mxCell id="ui_p0" value="0_Home_Overview.py&#xa;Mode, schemas, architecture" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontColor=#111827;fontSize=12;" vertex="1" parent="grp_ui">
+          <mxGeometry x="270" y="45" width="190" height="65" as="geometry"/>
+        </mxCell>
+        <mxCell id="ui_p1" value="1_Employee_Management.py&#xa;Directory, Onboard, Transfer+SCD2" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontColor=#111827;fontSize=12;" vertex="1" parent="grp_ui">
+          <mxGeometry x="480" y="45" width="215" height="65" as="geometry"/>
+        </mxCell>
+        <mxCell id="ui_p2" value="2_Project_Management.py&#xa;Projects &amp; Allocation Warnings" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontColor=#111827;fontSize=12;" vertex="1" parent="grp_ui">
+          <mxGeometry x="715" y="45" width="210" height="65" as="geometry"/>
+        </mxCell>
+        <mxCell id="ui_p3" value="3_Performance_Reviews.py&#xa;Paginated Reviews &amp; Submit" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontColor=#111827;fontSize=12;" vertex="1" parent="grp_ui">
+          <mxGeometry x="945" y="45" width="195" height="65" as="geometry"/>
+        </mxCell>
+        <mxCell id="ui_p4" value="4_Analytics_Dashboard.py&#xa;Plotly Charts &amp; DWH Explorer" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontColor=#111827;fontSize=12;" vertex="1" parent="grp_ui">
+          <mxGeometry x="1160" y="45" width="180" height="65" as="geometry"/>
+        </mxCell>
+
+        <!-- Cross-Layer Flow Arrows -->
+        <mxCell id="arr_1_2" value="load_staging.py" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="1" source="grp_ingest" target="grp_stg">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="arr_2_3" value="04_load_oltp" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="1" source="grp_stg" target="grp_oltp">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="arr_3_4" value="Batch ETL + Live SCD2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="1" source="grp_oltp" target="grp_etl">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="arr_py_oltp" value="OLTP CRUD" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="1" source="py_mgrs" target="grp_oltp">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="arr_py_dwh" value="SP + Views" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="1" source="py_mgrs" target="grp_etl">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="arr_ui_py" value="Session-cached managers" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="1" source="grp_ui" target="grp_py">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

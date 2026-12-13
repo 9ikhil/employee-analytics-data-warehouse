@@ -1,0 +1,29 @@
+flowchart TB
+    subgraph OLTP["OLTP Source State for Employee #35 (Cody Clark)"]
+        EMP["Employees: Sales Executive | Lv 2 | $6,825.00 | hire_date 2016-12-31 | attrition N | overtime N"]
+        H1["Employee_History #13 (2018-11-18): Sales Rep | Lv 1 | $4,803.89"]
+        H2["Employee_History #14 (2021-05-04): Sales Rep | Lv 1 | $5,554.20"]
+        H3["Employee_History #15 (2025-10-02): Sales Rep | Lv 1 | $6,127.01"]
+    end
+
+    SP["sp_scd2_dim_employee / sp_scd2_dim_employee_single(35)"]
+
+    subgraph DWH["Dim_Employee SCD Type 2 Versions (Non-Overlapping Timeline)"]
+        V1["employee_key=1 | 2016-12-31..2021-05-03 | Sales Rep Lv 1 $4,803.89 | attrition/overtime NULL | is_current=0"]
+        V2["employee_key=2 | 2021-05-04..2025-10-01 | Sales Rep Lv 1 $5,554.20 | attrition/overtime NULL | is_current=0"]
+        V3["employee_key=3 | 2025-10-02..2025-12-30 | Sales Rep Lv 1 $6,127.01 | attrition/overtime NULL | is_current=0"]
+        V4["employee_key=4 | 2025-12-31..9999-12-31 | Sales Executive Lv 2 $6,825.00 | attrition N overtime N | is_current=1"]
+        V1 --> V2 --> V3 --> V4
+    end
+
+    FACT["Fact_PerformanceReviews #28 (review_date 2023-11-09, rating 3) -> matched employee_key=2"]
+
+    EMP --> SP
+    H1 --> SP
+    H2 --> SP
+    H3 --> SP
+    SP --> V1
+    SP --> V2
+    SP --> V3
+    SP --> V4
+    V2 -->|"2023-11-09 BETWEEN start_date AND end_date"| FACT

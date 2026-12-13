@@ -1,102 +1,88 @@
-<mxfile host="app.diagrams.net" modified="2026-12-09T13:00:00.000Z" agent="Antigravity" version="24.7.17">
-  <diagram id="er-oltp" name="OLTP ER Diagram (employee_oltp)">
-    <mxGraphModel dx="1420" dy="860" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="950" math="0" shadow="0">
-      <root>
-        <mxCell id="0"/>
-        <mxCell id="1" parent="0"/>
-
-        <!-- Departments -->
-        <mxCell id="tbl_dept" value="Departments (employee_oltp)" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
-          <mxGeometry x="60" y="60" width="250" height="84" as="geometry"/>
-        </mxCell>
-        <mxCell id="dept_cols" value="PK  department_id : INT (AI)&#xa;UK  department_name : VARCHAR(100)" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=12;" vertex="1" parent="tbl_dept">
-          <mxGeometry y="28" width="250" height="56" as="geometry"/>
-        </mxCell>
-
-        <!-- Employees -->
-        <mxCell id="tbl_emp" value="Employees (employee_oltp)" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
-          <mxGeometry x="420" y="40" width="290" height="338" as="geometry"/>
-        </mxCell>
-        <mxCell id="emp_cols" value="PK  employee_id : INT (AI)&#xa;    first_name : VARCHAR(80)&#xa;    last_name : VARCHAR(80)&#xa;    age : TINYINT UNSIGNED&#xa;    gender : VARCHAR(20)&#xa;    marital_status : VARCHAR(20)&#xa;    education : TINYINT UNSIGNED&#xa;    job_role : VARCHAR(100)&#xa;    job_level : TINYINT UNSIGNED&#xa;    monthly_income : DECIMAL(12,2)&#xa;    hire_date : DATE&#xa;    years_at_company : TINYINT UNSIGNED&#xa;    attrition : CHAR(1)&#xa;    overtime : CHAR(1)&#xa;FK  department_id : INT -&gt; Departments&#xa;FK  manager_id : INT NULL -&gt; Employees&#xa;    created_at : TIMESTAMP&#xa;    updated_at : TIMESTAMP" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=12;" vertex="1" parent="tbl_emp">
-          <mxGeometry y="28" width="290" height="310" as="geometry"/>
-        </mxCell>
-
-        <!-- Employee_History -->
-        <mxCell id="tbl_hist" value="Employee_History (SCD2 Source)" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#fff2cc;strokeColor=#d6b656;" vertex="1" parent="1">
-          <mxGeometry x="60" y="240" width="270" height="172" as="geometry"/>
-        </mxCell>
-        <mxCell id="hist_cols" value="PK  history_id : BIGINT (AI)&#xa;FK  employee_id : INT -&gt; Employees&#xa;FK  department_id : INT -&gt; Departments&#xa;    job_role : VARCHAR(100)&#xa;    job_level : TINYINT UNSIGNED&#xa;    monthly_income : DECIMAL(12,2)&#xa;    effective_date : DATE&#xa;    created_at : TIMESTAMP" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=12;" vertex="1" parent="tbl_hist">
-          <mxGeometry y="28" width="270" height="144" as="geometry"/>
-        </mxCell>
-
-        <!-- Projects -->
-        <mxCell id="tbl_proj" value="Projects (employee_oltp)" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
-          <mxGeometry x="60" y="480" width="270" height="156" as="geometry"/>
-        </mxCell>
-        <mxCell id="proj_cols" value="PK  project_id : INT (AI)&#xa;    project_name : VARCHAR(150)&#xa;FK  department_id : INT -&gt; Departments&#xa;    start_date : DATE&#xa;    end_date : DATE NULL&#xa;    status : VARCHAR(30)&#xa;    budget : DECIMAL(14,2)" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=12;" vertex="1" parent="tbl_proj">
-          <mxGeometry y="28" width="270" height="128" as="geometry"/>
-        </mxCell>
-
-        <!-- Assignments -->
-        <mxCell id="tbl_assign" value="Assignments (Bridge)" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#e1d5e7;strokeColor=#9673a6;" vertex="1" parent="1">
-          <mxGeometry x="430" y="460" width="270" height="156" as="geometry"/>
-        </mxCell>
-        <mxCell id="assign_cols" value="PK  assignment_id : BIGINT (AI)&#xa;FK  employee_id : INT -&gt; Employees&#xa;FK  project_id : INT -&gt; Projects&#xa;    role_on_project : VARCHAR(100)&#xa;    allocation_pct : DECIMAL(5,2)&#xa;    assigned_date : DATE&#xa;    end_date : DATE NULL" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=12;" vertex="1" parent="tbl_assign">
-          <mxGeometry y="28" width="270" height="128" as="geometry"/>
-        </mxCell>
-
-        <!-- Reviews -->
-        <mxCell id="tbl_rev" value="Reviews (employee_oltp)" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#d5e8d4;strokeColor=#82b366;" vertex="1" parent="1">
-          <mxGeometry x="820" y="240" width="300" height="190" as="geometry"/>
-        </mxCell>
-        <mxCell id="rev_cols" value="PK  review_id : BIGINT (AI)&#xa;FK  employee_id : INT -&gt; Employees&#xa;FK  project_id : INT NULL -&gt; Projects&#xa;    review_date : DATE&#xa;    performance_rating : TINYINT UNSIGNED&#xa;    job_satisfaction : TINYINT UNSIGNED&#xa;    work_life_balance : TINYINT UNSIGNED&#xa;    environment_satisfaction : TINYINT UNSIGNED&#xa;    reviewer_comments : TEXT NULL" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=12;" vertex="1" parent="tbl_rev">
-          <mxGeometry y="28" width="300" height="162" as="geometry"/>
-        </mxCell>
-
-        <!-- Relationships -->
-        <mxCell id="rel_dept_emp" value="1 : N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;startArrow=ERone;" edge="1" parent="1" source="tbl_dept" target="tbl_emp">
-          <mxGeometry relative="1" as="geometry"/>
-        </mxCell>
-        <mxCell id="rel_emp_mgr" value="0..1 : N (manager_id)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;startArrow=ERzeroToOne;" edge="1" parent="1" source="tbl_emp" target="tbl_emp">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="750" y="100"/>
-              <mxPoint x="750" y="160"/>
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="rel_emp_hist" value="1 : N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;startArrow=ERone;" edge="1" parent="1" source="tbl_emp" target="tbl_hist">
-          <mxGeometry relative="1" as="geometry"/>
-        </mxCell>
-        <mxCell id="rel_dept_hist" value="1 : N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;startArrow=ERone;" edge="1" parent="1" source="tbl_dept" target="tbl_hist">
-          <mxGeometry relative="1" as="geometry"/>
-        </mxCell>
-        <mxCell id="rel_dept_proj" value="1 : N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;startArrow=ERone;" edge="1" parent="1" source="tbl_dept" target="tbl_proj">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="30" y="102"/>
-              <mxPoint x="30" y="558"/>
-            </Array>
-          </mxGeometry>
-        </mxCell>
-        <mxCell id="rel_emp_assign" value="1 : N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;startArrow=ERone;" edge="1" parent="1" source="tbl_emp" target="tbl_assign">
-          <mxGeometry relative="1" as="geometry"/>
-        </mxCell>
-        <mxCell id="rel_proj_assign" value="1 : N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;startArrow=ERone;" edge="1" parent="1" source="tbl_proj" target="tbl_assign">
-          <mxGeometry relative="1" as="geometry"/>
-        </mxCell>
-        <mxCell id="rel_emp_rev" value="1 : N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;startArrow=ERone;" edge="1" parent="1" source="tbl_emp" target="tbl_rev">
-          <mxGeometry relative="1" as="geometry"/>
-        </mxCell>
-        <mxCell id="rel_proj_rev" value="0..1 : N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;startArrow=ERzeroToOne;" edge="1" parent="1" source="tbl_proj" target="tbl_rev">
-          <mxGeometry relative="1" as="geometry">
-            <Array as="points">
-              <mxPoint x="195" y="660"/>
-              <mxPoint x="970" y="660"/>
-            </Array>
-          </mxGeometry>
-        </mxCell>
-      </root>
-    </mxGraphModel>
-  </diagram>
+<mxfile host="65bd71144e">
+    <diagram id="er-oltp" name="OLTP ER Diagram (employee_oltp)">
+        <mxGraphModel dx="509" dy="395" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="950" math="0" shadow="1">
+            <root>
+                <mxCell id="0"/>
+                <mxCell id="1" parent="0"/>
+                <mxCell id="tbl_dept" value="Departments (employee_oltp)" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#111827;" parent="1" vertex="1">
+                    <mxGeometry x="60" y="60" width="250" height="84" as="geometry"/>
+                </mxCell>
+                <mxCell id="dept_cols" value="PK  department_id : INT (AI)&#10;UK  department_name : VARCHAR(100)" style="text;strokeColor=none;fillColor=#ffffff;fontColor=#111827;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=12;" parent="tbl_dept" vertex="1">
+                    <mxGeometry y="28" width="250" height="56" as="geometry"/>
+                </mxCell>
+                <mxCell id="tbl_emp" value="Employees (employee_oltp)" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#111827;" parent="1" vertex="1">
+                    <mxGeometry x="420" y="40" width="290" height="338" as="geometry"/>
+                </mxCell>
+                <mxCell id="emp_cols" value="PK  employee_id : INT (AI)&#10;    first_name : VARCHAR(80)&#10;    last_name : VARCHAR(80)&#10;    age : TINYINT UNSIGNED&#10;    gender : VARCHAR(20)&#10;    marital_status : VARCHAR(20)&#10;    education : TINYINT UNSIGNED&#10;    job_role : VARCHAR(100)&#10;    job_level : TINYINT UNSIGNED&#10;    monthly_income : DECIMAL(12,2)&#10;    hire_date : DATE&#10;    years_at_company : TINYINT UNSIGNED&#10;    attrition : CHAR(1)&#10;    overtime : CHAR(1)&#10;FK  department_id : INT -&gt; Departments&#10;FK  manager_id : INT NULL -&gt; Employees&#10;    created_at : TIMESTAMP&#10;    updated_at : TIMESTAMP" style="text;strokeColor=none;fillColor=#ffffff;fontColor=#111827;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=12;" parent="tbl_emp" vertex="1">
+                    <mxGeometry y="28" width="290" height="310" as="geometry"/>
+                </mxCell>
+                <mxCell id="tbl_hist" value="Employee_History (SCD2 Source)" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#111827;" parent="1" vertex="1">
+                    <mxGeometry x="60" y="240" width="270" height="172" as="geometry"/>
+                </mxCell>
+                <mxCell id="hist_cols" value="PK  history_id : BIGINT (AI)&#10;FK  employee_id : INT -&gt; Employees&#10;FK  department_id : INT -&gt; Departments&#10;    job_role : VARCHAR(100)&#10;    job_level : TINYINT UNSIGNED&#10;    monthly_income : DECIMAL(12,2)&#10;    effective_date : DATE&#10;    created_at : TIMESTAMP" style="text;strokeColor=none;fillColor=#ffffff;fontColor=#111827;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=12;" parent="tbl_hist" vertex="1">
+                    <mxGeometry y="28" width="270" height="144" as="geometry"/>
+                </mxCell>
+                <mxCell id="tbl_proj" value="Projects (employee_oltp)" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#111827;" parent="1" vertex="1">
+                    <mxGeometry x="60" y="480" width="270" height="156" as="geometry"/>
+                </mxCell>
+                <mxCell id="proj_cols" value="PK  project_id : INT (AI)&#10;    project_name : VARCHAR(150)&#10;FK  department_id : INT -&gt; Departments&#10;    start_date : DATE&#10;    end_date : DATE NULL&#10;    status : VARCHAR(30)&#10;    budget : DECIMAL(14,2)" style="text;strokeColor=none;fillColor=#ffffff;fontColor=#111827;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=12;" parent="tbl_proj" vertex="1">
+                    <mxGeometry y="28" width="270" height="128" as="geometry"/>
+                </mxCell>
+                <mxCell id="tbl_assign" value="Assignments (Bridge)" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#e1d5e7;strokeColor=#9673a6;fontColor=#111827;" parent="1" vertex="1">
+                    <mxGeometry x="430" y="460" width="270" height="156" as="geometry"/>
+                </mxCell>
+                <mxCell id="assign_cols" value="PK  assignment_id : BIGINT (AI)&#10;FK  employee_id : INT -&gt; Employees&#10;FK  project_id : INT -&gt; Projects&#10;    role_on_project : VARCHAR(100)&#10;    allocation_pct : DECIMAL(5,2)&#10;    assigned_date : DATE&#10;    end_date : DATE NULL" style="text;strokeColor=none;fillColor=#ffffff;fontColor=#111827;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=12;" parent="tbl_assign" vertex="1">
+                    <mxGeometry y="28" width="270" height="128" as="geometry"/>
+                </mxCell>
+                <mxCell id="tbl_rev" value="Reviews (employee_oltp)" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#111827;" parent="1" vertex="1">
+                    <mxGeometry x="820" y="240" width="300" height="190" as="geometry"/>
+                </mxCell>
+                <mxCell id="rev_cols" value="PK  review_id : BIGINT (AI)&#10;FK  employee_id : INT -&gt; Employees&#10;FK  project_id : INT NULL -&gt; Projects&#10;    review_date : DATE&#10;    performance_rating : TINYINT UNSIGNED&#10;    job_satisfaction : TINYINT UNSIGNED&#10;    work_life_balance : TINYINT UNSIGNED&#10;    environment_satisfaction : TINYINT UNSIGNED&#10;    reviewer_comments : TEXT NULL" style="text;strokeColor=none;fillColor=#ffffff;fontColor=#111827;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=12;" parent="tbl_rev" vertex="1">
+                    <mxGeometry y="28" width="300" height="162" as="geometry"/>
+                </mxCell>
+                <mxCell id="rel_dept_emp" value="1 : N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;startArrow=ERone;" parent="1" source="tbl_dept" target="tbl_emp" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="rel_emp_mgr" value="0..1 : N (manager_id)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;startArrow=ERzeroToOne;" parent="1" source="tbl_emp" target="tbl_emp" edge="1">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="750" y="100"/>
+                            <mxPoint x="750" y="160"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="rel_emp_hist" value="1 : N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;startArrow=ERone;" parent="1" source="tbl_emp" target="tbl_hist" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="rel_dept_hist" value="1 : N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;startArrow=ERone;" parent="1" source="tbl_dept" target="tbl_hist" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="rel_dept_proj" value="1 : N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;startArrow=ERone;" parent="1" source="tbl_dept" target="tbl_proj" edge="1">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="30" y="102"/>
+                            <mxPoint x="30" y="558"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+                <mxCell id="rel_emp_assign" value="1 : N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;startArrow=ERone;" parent="1" source="tbl_emp" target="tbl_assign" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="rel_proj_assign" value="1 : N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;startArrow=ERone;" parent="1" source="tbl_proj" target="tbl_assign" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="rel_emp_rev" value="1 : N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;startArrow=ERone;" parent="1" source="tbl_emp" target="tbl_rev" edge="1">
+                    <mxGeometry relative="1" as="geometry"/>
+                </mxCell>
+                <mxCell id="rel_proj_rev" value="0..1 : N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;startArrow=ERzeroToOne;" parent="1" source="tbl_proj" target="tbl_rev" edge="1">
+                    <mxGeometry relative="1" as="geometry">
+                        <Array as="points">
+                            <mxPoint x="195" y="660"/>
+                            <mxPoint x="970" y="660"/>
+                        </Array>
+                    </mxGeometry>
+                </mxCell>
+            </root>
+        </mxGraphModel>
+    </diagram>
 </mxfile>
