@@ -1,0 +1,87 @@
+<mxfile host="app.diagrams.net" modified="2026-12-13T13:18:00.000Z" agent="Antigravity" version="24.7.17">
+  <diagram id="deployment-arch" name="Application &amp; Deployment Architecture">
+    <mxGraphModel dx="1420" dy="880" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1360" pageHeight="860" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <!-- Title -->
+        <mxCell id="dep_title" value="Application &amp; Cloud Deployment Architecture (Streamlit Community Cloud + Railway MySQL)" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fontSize=15;fillColor=#f5f5f5;strokeColor=#666666;fontColor=#111827;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="1280" height="44" as="geometry"/>
+        </mxCell>
+
+        <!-- Client Browser -->
+        <mxCell id="client_browser" value="End Users / Evaluators&#xa;Web Browser (Desktop / Mobile)&#xa;HTTPS WebSocket Session" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fillColor=#f5f5f5;strokeColor=#666666;fontColor=#111827;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="40" y="260" width="210" height="100" as="geometry"/>
+        </mxCell>
+
+        <!-- GitHub Repo -->
+        <mxCell id="github_repo" value="GitHub Repository&#xa;PrathamKar20/employee-analytics-data-warehouse&#xa;Branch: main (tracked code, SQL, tests, diagrams)&#xa;Excluded: .env, .env.cloud, secrets.toml, CSVs, logs" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#111827;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="340" y="90" width="380" height="95" as="geometry"/>
+        </mxCell>
+
+        <!-- Streamlit Cloud Container -->
+        <mxCell id="grp_streamlit" value="Streamlit Community Cloud (share.streamlit.io)" style="swimlane;fontStyle=1;startSize=28;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#111827;" vertex="1" parent="1">
+          <mxGeometry x="340" y="220" width="520" height="390" as="geometry"/>
+        </mxCell>
+        <mxCell id="st_secrets" value="App Settings -&gt; Secrets (st.secrets)&#xa;USE_MOCK = &quot;0&quot; (Real) or &quot;1&quot; (Demo)&#xa;[database]: host, port, user, password, schemas" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#111827;fontSize=12;" vertex="1" parent="grp_streamlit">
+          <mxGeometry x="25" y="42" width="470" height="65" as="geometry"/>
+        </mxCell>
+        <mxCell id="st_shell" value="app/streamlit_app.py + app/shell.py&#xa;Caches AppShellState in st.session_state&#xa;sanitize_error_message() masks credentials" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#82b366;fontColor=#111827;fontSize=12;" vertex="1" parent="grp_streamlit">
+          <mxGeometry x="25" y="125" width="470" height="65" as="geometry"/>
+        </mxCell>
+        <mxCell id="st_factory" value="src/factory.py -&gt; get_managers()&#xa;Branches runtime by USE_MOCK" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontColor=#111827;fontSize=12;" vertex="1" parent="grp_streamlit">
+          <mxGeometry x="115" y="210" width="290" height="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="st_mock" value="USE_MOCK = 1 ([DEMO])&#xa;Mock*Managers + _DemoStore&#xa;(In-memory session data only)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#111827;fontSize=11;" vertex="1" parent="grp_streamlit">
+          <mxGeometry x="25" y="285" width="220" height="80" as="geometry"/>
+        </mxCell>
+        <mxCell id="st_real" value="USE_MOCK = 0 (Real Mode)&#xa;DatabaseConnection Singleton&#xa;Keyed by (thread_id, schema)&#xa;+ READ snapshot rollback" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#111827;fontSize=11;" vertex="1" parent="grp_streamlit">
+          <mxGeometry x="275" y="285" width="220" height="80" as="geometry"/>
+        </mxCell>
+        <mxCell id="arr_sh_fac" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="grp_streamlit" source="st_shell" target="st_factory">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="arr_fac_mock" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="grp_streamlit" source="st_factory" target="st_mock">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="arr_fac_real" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="grp_streamlit" source="st_factory" target="st_real">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <!-- Railway Cloud MySQL -->
+        <mxCell id="grp_railway" value="Railway Cloud MySQL (Hobby Volume: Upgraded &gt; 0.5 GB)" style="swimlane;fontStyle=1;startSize=28;fillColor=#ffe6cc;strokeColor=#d79b00;fontColor=#111827;" vertex="1" parent="1">
+          <mxGeometry x="940" y="250" width="380" height="240" as="geometry"/>
+        </mxCell>
+        <mxCell id="rw_proxy" value="Public TCP Proxy&#xa;shortline.proxy.rlwy.net:59533&#xa;MySQL Linux (lower_case_table_names=0)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fffaf0;strokeColor=#d79b00;fontColor=#111827;fontSize=12;" vertex="1" parent="grp_railway">
+          <mxGeometry x="20" y="42" width="340" height="65" as="geometry"/>
+        </mxCell>
+        <mxCell id="rw_schemas" value="3 Schemas (142.75 MB data+indexes):&#xa;- employee_staging (100k + 46,754)&#xa;- employee_oltp (6 tables, 100k employees/reviews)&#xa;- employee_dwh (146,754 SCD2 + 100k facts + 6 SPs + 7 views)" style="rounded=1;whiteSpace=wrap;html=1;align=left;spacingLeft=10;fillColor=#ffffff;strokeColor=#d79b00;fontColor=#111827;fontSize=11;" vertex="1" parent="grp_railway">
+          <mxGeometry x="20" y="125" width="340" height="95" as="geometry"/>
+        </mxCell>
+
+        <!-- Local Workstation (Dev, Tests, Initial Migration) -->
+        <mxCell id="local_dev" value="Local Windows Workstation (Development &amp; QA)&#xa;- Local MySQL 8.0.46 (localhost:3306) + MySQL Workbench&#xa;- Python 3.10.10 (.venv) + 85 pytest unit/UI/E2E tests&#xa;- One-time dump &amp; CamelCase migration -&gt; Railway" style="rounded=1;whiteSpace=wrap;html=1;align=left;spacingLeft=10;fillColor=#f5f5f5;strokeColor=#666666;fontColor=#111827;fontSize=12;" vertex="1" parent="1">
+          <mxGeometry x="940" y="540" width="380" height="105" as="geometry"/>
+        </mxCell>
+
+        <!-- External Arrows -->
+        <mxCell id="arr_browser_st" value="HTTPS" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="1" source="client_browser" target="grp_streamlit">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="arr_git_st" value="Auto-deploy on push" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="1" source="github_repo" target="grp_streamlit">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="arr_real_rw" value="TCP / SQL (mysql-connector)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="1" source="st_real" target="rw_proxy">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="arr_dev_rw" value="mysqldump + mysql.exe upload" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;" edge="1" parent="1" source="local_dev" target="grp_railway">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="arr_dev_git" value="git push" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;" edge="1" parent="1" source="local_dev" target="github_repo">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

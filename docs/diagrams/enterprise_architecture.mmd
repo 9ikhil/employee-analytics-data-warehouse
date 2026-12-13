@@ -1,0 +1,39 @@
+flowchart TB
+    subgraph S1["1. Source & Synthesizer"]
+        IBM["Raw IBM HR CSV (1,470 rows, 35 cols)"]
+        SYN["synthesize.py + load_staging.py (100k rows + 46,754 history)"]
+        IBM --> SYN
+    end
+
+    subgraph S2["2. Staging (employee_staging)"]
+        STG["stg_ibm_employees (100,000) & stg_employee_history (46,754)"]
+    end
+
+    subgraph S3["3. Operational DB (employee_oltp)"]
+        OLTP["Departments, Employees, Employee_History, Projects, Assignments, Reviews"]
+    end
+
+    subgraph S4["4. Data Warehouse (employee_dwh)"]
+        ETL["sp_run_full_etl(): sp_load_dim_department, sp_load_dim_project, sp_scd2_dim_employee, sp_load_fact_reviews"]
+        STAR["Dim_Department, Dim_Project (-1 unknown), Dim_Date, Dim_Employee (SCD2), Fact_PerformanceReviews"]
+        VIEWS["7 Analytical Views (vw_kpi_summary, vw_yoy_performance_trend, vw_top_performers_by_department, etc.)"]
+        ETL --> STAR --> VIEWS
+    end
+
+    subgraph S5["5. Python OOP Backend (src/)"]
+        DB["config.py + DatabaseConnection Singleton (thread-isolated sockets)"]
+        ENT["Entities & Helpers (Employee, Project, Review)"]
+        MGR["Managers (Employee, Project, Review, Analytics) + factory.py / mocks"]
+        ENT --> MGR --> DB
+    end
+
+    subgraph S6["6. Streamlit Multipage UI (app/)"]
+        UI["streamlit_app.py + shell.py -> Pages 0..4 (Home, Employees, Projects, Reviews, Analytics)"]
+    end
+
+    SYN --> STG
+    STG -->|"04_load_oltp_from_staging.sql"| OLTP
+    OLTP -->|"Batch ETL & sp_scd2_dim_employee_single"| ETL
+    DB <-->|"OLTP CRUD"| OLTP
+    DB <-->|"SP & DWH Views"| VIEWS
+    UI <--> MGR

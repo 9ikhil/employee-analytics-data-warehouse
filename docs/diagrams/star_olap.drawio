@@ -6,42 +6,42 @@
         <mxCell id="1" parent="0"/>
 
         <!-- Central Fact Table (Orange/Gold highlight to distinguish Fact from Dimensions) -->
-        <mxCell id="fact_reviews" value="FACT: Fact_PerformanceReviews&#xa;(Grain: 1 row per performance review)" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=38;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#ffe6cc;strokeColor=#d79b00;strokeWidth=2;" vertex="1" parent="1">
+        <mxCell id="fact_reviews" value="FACT: Fact_PerformanceReviews&#xa;(Grain: 1 row per performance review)" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=38;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#ffe6cc;strokeColor=#d79b00;strokeWidth=2;fontColor=#111827;" vertex="1" parent="1">
           <mxGeometry x="490" y="300" width="330" height="240" as="geometry"/>
         </mxCell>
-        <mxCell id="fact_cols" value="PK  fact_id : BIGINT (AI)&#xa;UK  review_id : BIGINT&#xa;FK  employee_key : BIGINT -&gt; Dim_Employee&#xa;FK  department_key : INT -&gt; Dim_Department&#xa;FK  project_key : INT -&gt; Dim_Project (default -1)&#xa;FK  date_key : INT -&gt; Dim_Date&#xa;    performance_rating : TINYINT UNSIGNED&#xa;    job_satisfaction : TINYINT UNSIGNED&#xa;    work_life_balance : TINYINT UNSIGNED&#xa;    environment_satisfaction : TINYINT UNSIGNED&#xa;    attrition_flag : TINYINT(1)" style="text;strokeColor=none;fillColor=#fffaf0;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=12;" vertex="1" parent="fact_reviews">
+        <mxCell id="fact_cols" value="PK  fact_id : BIGINT (AI)&#xa;UK  review_id : BIGINT&#xa;FK  employee_key : BIGINT -&gt; Dim_Employee&#xa;FK  department_key : INT -&gt; Dim_Department&#xa;FK  project_key : INT -&gt; Dim_Project (default -1)&#xa;FK  date_key : INT -&gt; Dim_Date&#xa;    performance_rating : TINYINT UNSIGNED&#xa;    job_satisfaction : TINYINT UNSIGNED&#xa;    work_life_balance : TINYINT UNSIGNED&#xa;    environment_satisfaction : TINYINT UNSIGNED&#xa;    attrition_flag : TINYINT(1)" style="text;strokeColor=none;fillColor=#fffaf0;fontColor=#111827;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=12;" vertex="1" parent="fact_reviews">
           <mxGeometry y="38" width="330" height="202" as="geometry"/>
         </mxCell>
 
         <!-- Dim_Employee (SCD Type 2) -->
-        <mxCell id="dim_emp" value="DIMENSION: Dim_Employee (SCD Type 2)" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+        <mxCell id="dim_emp" value="DIMENSION: Dim_Employee (SCD Type 2)" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#111827;" vertex="1" parent="1">
           <mxGeometry x="60" y="60" width="320" height="260" as="geometry"/>
         </mxCell>
-        <mxCell id="dim_emp_cols" value="PK  employee_key : BIGINT (Surrogate AI)&#xa;    employee_id : INT (Business Key, non-unique)&#xa;    full_name : VARCHAR(200)&#xa;    job_role : VARCHAR(100)&#xa;    job_level : TINYINT UNSIGNED&#xa;    monthly_income : DECIMAL(12,2)&#xa;    department_id : INT&#xa;    department_name : VARCHAR(100)&#xa;    attrition : CHAR(1)&#xa;    overtime : CHAR(1)&#xa;    start_date : DATE&#xa;    end_date : DATE (9999-12-31 if current)&#xa;    is_current : TINYINT(1)" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=12;" vertex="1" parent="dim_emp">
+        <mxCell id="dim_emp_cols" value="PK  employee_key : BIGINT (Surrogate AI)&#xa;    employee_id : INT (Business Key, non-unique)&#xa;    full_name : VARCHAR(200)&#xa;    job_role : VARCHAR(100)&#xa;    job_level : TINYINT UNSIGNED&#xa;    monthly_income : DECIMAL(12,2)&#xa;    department_id : INT&#xa;    department_name : VARCHAR(100)&#xa;    attrition : CHAR(1)&#xa;    overtime : CHAR(1)&#xa;    start_date : DATE&#xa;    end_date : DATE (9999-12-31 if current)&#xa;    is_current : TINYINT(1)" style="text;strokeColor=none;fillColor=#ffffff;fontColor=#111827;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=12;" vertex="1" parent="dim_emp">
           <mxGeometry y="28" width="320" height="232" as="geometry"/>
         </mxCell>
 
         <!-- Dim_Department -->
-        <mxCell id="dim_dept" value="DIMENSION: Dim_Department" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+        <mxCell id="dim_dept" value="DIMENSION: Dim_Department" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#111827;" vertex="1" parent="1">
           <mxGeometry x="930" y="80" width="280" height="104" as="geometry"/>
         </mxCell>
-        <mxCell id="dim_dept_cols" value="PK  department_key : INT (Surrogate AI)&#xa;UK  department_id : INT (Business Key)&#xa;    department_name : VARCHAR(100)" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=12;" vertex="1" parent="dim_dept">
+        <mxCell id="dim_dept_cols" value="PK  department_key : INT (Surrogate AI)&#xa;UK  department_id : INT (Business Key)&#xa;    department_name : VARCHAR(100)" style="text;strokeColor=none;fillColor=#ffffff;fontColor=#111827;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=12;" vertex="1" parent="dim_dept">
           <mxGeometry y="28" width="280" height="76" as="geometry"/>
         </mxCell>
 
         <!-- Dim_Project -->
-        <mxCell id="dim_proj" value="DIMENSION: Dim_Project (-1 = No Project)" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+        <mxCell id="dim_proj" value="DIMENSION: Dim_Project (-1 = No Project)" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#111827;" vertex="1" parent="1">
           <mxGeometry x="70" y="540" width="300" height="150" as="geometry"/>
         </mxCell>
-        <mxCell id="dim_proj_cols" value="PK  project_key : INT (Surrogate AI, -1 unknown)&#xa;UK  project_id : INT (Business Key, -1 unknown)&#xa;    project_name : VARCHAR(150)&#xa;    status : VARCHAR(30)&#xa;    start_date : DATE NULL&#xa;    end_date : DATE NULL" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=12;" vertex="1" parent="dim_proj">
+        <mxCell id="dim_proj_cols" value="PK  project_key : INT (Surrogate AI, -1 unknown)&#xa;UK  project_id : INT (Business Key, -1 unknown)&#xa;    project_name : VARCHAR(150)&#xa;    status : VARCHAR(30)&#xa;    start_date : DATE NULL&#xa;    end_date : DATE NULL" style="text;strokeColor=none;fillColor=#ffffff;fontColor=#111827;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=12;" vertex="1" parent="dim_proj">
           <mxGeometry y="28" width="300" height="122" as="geometry"/>
         </mxCell>
 
         <!-- Dim_Date -->
-        <mxCell id="dim_date" value="DIMENSION: Dim_Date (2015-01-01 to 2035-12-31)" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#dae8fc;strokeColor=#6c8ebf;" vertex="1" parent="1">
+        <mxCell id="dim_date" value="DIMENSION: Dim_Date (2015-01-01 to 2035-12-31)" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#111827;" vertex="1" parent="1">
           <mxGeometry x="930" y="480" width="290" height="200" as="geometry"/>
         </mxCell>
-        <mxCell id="dim_date_cols" value="PK  date_key : INT (YYYYMMDD)&#xa;UK  full_date : DATE&#xa;    year : SMALLINT&#xa;    quarter : TINYINT&#xa;    month : TINYINT&#xa;    month_name : VARCHAR(15)&#xa;    week : TINYINT&#xa;    day : TINYINT&#xa;    is_weekend : TINYINT(1)" style="text;strokeColor=none;fillColor=#ffffff;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=12;" vertex="1" parent="dim_date">
+        <mxCell id="dim_date_cols" value="PK  date_key : INT (YYYYMMDD)&#xa;UK  full_date : DATE&#xa;    year : SMALLINT&#xa;    quarter : TINYINT&#xa;    month : TINYINT&#xa;    month_name : VARCHAR(15)&#xa;    week : TINYINT&#xa;    day : TINYINT&#xa;    is_weekend : TINYINT(1)" style="text;strokeColor=none;fillColor=#ffffff;fontColor=#111827;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=12;" vertex="1" parent="dim_date">
           <mxGeometry y="28" width="290" height="172" as="geometry"/>
         </mxCell>
 

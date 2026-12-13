@@ -1,0 +1,55 @@
+erDiagram
+    stg_ibm_employees {
+        BIGINT stg_id PK "AUTO_INCREMENT"
+        INT Age
+        VARCHAR_10 Attrition
+        VARCHAR_50 BusinessTravel
+        INT DailyRate
+        VARCHAR_100 Department "Indexed"
+        INT DistanceFromHome
+        INT Education
+        VARCHAR_100 EducationField
+        INT EmployeeCount
+        INT EmployeeNumber UK "Business Key"
+        INT EnvironmentSatisfaction
+        VARCHAR_20 Gender
+        INT HourlyRate
+        INT JobInvolvement
+        INT JobLevel
+        VARCHAR_100 JobRole
+        INT JobSatisfaction
+        VARCHAR_20 MaritalStatus
+        INT MonthlyIncome
+        INT MonthlyRate
+        INT NumCompaniesWorked
+        CHAR_1 Over18
+        VARCHAR_10 OverTime
+        INT PercentSalaryHike
+        INT PerformanceRating
+        INT RelationshipSatisfaction
+        INT StandardHours
+        INT StockOptionLevel
+        INT TotalWorkingYears
+        INT TrainingTimesLastYear
+        INT WorkLifeBalance
+        INT YearsAtCompany
+        INT YearsInCurrentRole
+        INT YearsSinceLastPromotion
+        INT YearsWithCurrManager
+        VARCHAR_80 FirstName "Synthetic Faker"
+        VARCHAR_80 LastName "Synthetic Faker"
+        TIMESTAMP loaded_at
+    }
+
+    stg_employee_history {
+        BIGINT history_id PK "AUTO_INCREMENT"
+        INT employee_id "Indexed with effective_date"
+        VARCHAR_100 department
+        VARCHAR_100 job_role
+        TINYINT job_level "CHECK 1..5"
+        DECIMAL_12_2 monthly_income "CHECK > 0"
+        DATE effective_date
+        TIMESTAMP created_at
+    }
+
+    stg_ibm_employees ||..o{ stg_employee_history : "logical EmployeeNumber = employee_id"
