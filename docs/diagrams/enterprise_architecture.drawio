@@ -1,6 +1,6 @@
 <mxfile host="app.diagrams.net" modified="2026-12-13T13:18:00.000Z" agent="Antigravity" version="24.7.17">
   <diagram id="enterprise-arch" name="Complete Enterprise System Architecture">
-    <mxGraphModel dx="1480" dy="960" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1440" pageHeight="960" math="0" shadow="0">
+    <mxGraphModel background="#ffffff" dx="1480" dy="960" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1440" pageHeight="960" math="0" shadow="0">
       <root>
         <mxCell id="0"/>
         <mxCell id="1" parent="0"/>
@@ -20,7 +20,7 @@
         <mxCell id="src_synth" value="synthesize.py &amp; load_staging.py&#xa;Scales to 100k employees + Faker names&#xa;+ 46,754 career-change history rows" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#111827;fontSize=12;" vertex="1" parent="grp_ingest">
           <mxGeometry x="20" y="130" width="260" height="72" as="geometry"/>
         </mxCell>
-        <mxCell id="arr_ibm_synth" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="grp_ingest" source="src_ibm" target="src_synth">
+        <mxCell id="arr_ibm_synth" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#374151;strokeWidth=1.5;fontColor=#111827;labelBackgroundColor=#ffffff;" edge="1" parent="grp_ingest" source="src_ibm" target="src_synth">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
 
@@ -95,22 +95,22 @@
         </mxCell>
 
         <!-- Cross-Layer Flow Arrows -->
-        <mxCell id="arr_1_2" value="load_staging.py" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="1" source="grp_ingest" target="grp_stg">
+        <mxCell id="arr_1_2" value="load_staging.py" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#374151;strokeWidth=1.5;fontColor=#111827;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="grp_ingest" target="grp_stg">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="arr_2_3" value="04_load_oltp" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="1" source="grp_stg" target="grp_oltp">
+        <mxCell id="arr_2_3" value="04_load_oltp" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#374151;strokeWidth=1.5;fontColor=#111827;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="grp_stg" target="grp_oltp">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="arr_3_4" value="Batch ETL + Live SCD2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="1" source="grp_oltp" target="grp_etl">
+        <mxCell id="arr_3_4" value="Batch ETL + Live SCD2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#374151;strokeWidth=1.5;fontColor=#111827;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="grp_oltp" target="grp_etl">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="arr_py_oltp" value="OLTP CRUD" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="1" source="py_mgrs" target="grp_oltp">
+        <mxCell id="arr_py_oltp" value="OLTP CRUD" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#374151;strokeWidth=1.5;fontColor=#111827;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="py_mgrs" target="grp_oltp">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="arr_py_dwh" value="SP + Views" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="1" source="py_mgrs" target="grp_etl">
+        <mxCell id="arr_py_dwh" value="SP + Views" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#374151;strokeWidth=1.5;fontColor=#111827;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="py_mgrs" target="grp_etl">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="arr_ui_py" value="Session-cached managers" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="1" source="grp_ui" target="grp_py">
+        <mxCell id="arr_ui_py" value="Session-cached managers" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#374151;strokeWidth=1.5;fontColor=#111827;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="grp_ui" target="grp_py">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
       </root>

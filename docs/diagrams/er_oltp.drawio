@@ -1,6 +1,6 @@
 <mxfile host="65bd71144e">
     <diagram id="er-oltp" name="OLTP ER Diagram (employee_oltp)">
-        <mxGraphModel dx="509" dy="395" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="950" math="0" shadow="1">
+        <mxGraphModel background="#ffffff" dx="509" dy="395" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="950" math="0" shadow="1">
             <root>
                 <mxCell id="0"/>
                 <mxCell id="1" parent="0"/>
@@ -40,10 +40,10 @@
                 <mxCell id="rev_cols" value="PK  review_id : BIGINT (AI)&#10;FK  employee_id : INT -&gt; Employees&#10;FK  project_id : INT NULL -&gt; Projects&#10;    review_date : DATE&#10;    performance_rating : TINYINT UNSIGNED&#10;    job_satisfaction : TINYINT UNSIGNED&#10;    work_life_balance : TINYINT UNSIGNED&#10;    environment_satisfaction : TINYINT UNSIGNED&#10;    reviewer_comments : TEXT NULL" style="text;strokeColor=none;fillColor=#ffffff;fontColor=#111827;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;points=[[0,0.5],[1,0.5]];portConstraint=eastwest;fontSize=12;" parent="tbl_rev" vertex="1">
                     <mxGeometry y="28" width="300" height="162" as="geometry"/>
                 </mxCell>
-                <mxCell id="rel_dept_emp" value="1 : N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;startArrow=ERone;" parent="1" source="tbl_dept" target="tbl_emp" edge="1">
+                <mxCell id="rel_dept_emp" value="1 : N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;startArrow=ERone;strokeColor=#374151;strokeWidth=1.5;fontColor=#111827;labelBackgroundColor=#ffffff;" parent="1" source="tbl_dept" target="tbl_emp" edge="1">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
-                <mxCell id="rel_emp_mgr" value="0..1 : N (manager_id)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;startArrow=ERzeroToOne;" parent="1" source="tbl_emp" target="tbl_emp" edge="1">
+                <mxCell id="rel_emp_mgr" value="0..1 : N (manager_id)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;startArrow=ERzeroToOne;strokeColor=#374151;strokeWidth=1.5;fontColor=#111827;labelBackgroundColor=#ffffff;" parent="1" source="tbl_emp" target="tbl_emp" edge="1">
                     <mxGeometry relative="1" as="geometry">
                         <Array as="points">
                             <mxPoint x="750" y="100"/>
@@ -51,13 +51,13 @@
                         </Array>
                     </mxGeometry>
                 </mxCell>
-                <mxCell id="rel_emp_hist" value="1 : N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;startArrow=ERone;" parent="1" source="tbl_emp" target="tbl_hist" edge="1">
+                <mxCell id="rel_emp_hist" value="1 : N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;startArrow=ERone;strokeColor=#374151;strokeWidth=1.5;fontColor=#111827;labelBackgroundColor=#ffffff;" parent="1" source="tbl_emp" target="tbl_hist" edge="1">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
-                <mxCell id="rel_dept_hist" value="1 : N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;startArrow=ERone;" parent="1" source="tbl_dept" target="tbl_hist" edge="1">
+                <mxCell id="rel_dept_hist" value="1 : N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;startArrow=ERone;strokeColor=#374151;strokeWidth=1.5;fontColor=#111827;labelBackgroundColor=#ffffff;" parent="1" source="tbl_dept" target="tbl_hist" edge="1">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
-                <mxCell id="rel_dept_proj" value="1 : N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;startArrow=ERone;" parent="1" source="tbl_dept" target="tbl_proj" edge="1">
+                <mxCell id="rel_dept_proj" value="1 : N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;startArrow=ERone;strokeColor=#374151;strokeWidth=1.5;fontColor=#111827;labelBackgroundColor=#ffffff;" parent="1" source="tbl_dept" target="tbl_proj" edge="1">
                     <mxGeometry relative="1" as="geometry">
                         <Array as="points">
                             <mxPoint x="30" y="102"/>
@@ -65,16 +65,16 @@
                         </Array>
                     </mxGeometry>
                 </mxCell>
-                <mxCell id="rel_emp_assign" value="1 : N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;startArrow=ERone;" parent="1" source="tbl_emp" target="tbl_assign" edge="1">
+                <mxCell id="rel_emp_assign" value="1 : N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;startArrow=ERone;strokeColor=#374151;strokeWidth=1.5;fontColor=#111827;labelBackgroundColor=#ffffff;" parent="1" source="tbl_emp" target="tbl_assign" edge="1">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
-                <mxCell id="rel_proj_assign" value="1 : N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;startArrow=ERone;" parent="1" source="tbl_proj" target="tbl_assign" edge="1">
+                <mxCell id="rel_proj_assign" value="1 : N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;startArrow=ERone;strokeColor=#374151;strokeWidth=1.5;fontColor=#111827;labelBackgroundColor=#ffffff;" parent="1" source="tbl_proj" target="tbl_assign" edge="1">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
-                <mxCell id="rel_emp_rev" value="1 : N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;startArrow=ERone;" parent="1" source="tbl_emp" target="tbl_rev" edge="1">
+                <mxCell id="rel_emp_rev" value="1 : N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;startArrow=ERone;strokeColor=#374151;strokeWidth=1.5;fontColor=#111827;labelBackgroundColor=#ffffff;" parent="1" source="tbl_emp" target="tbl_rev" edge="1">
                     <mxGeometry relative="1" as="geometry"/>
                 </mxCell>
-                <mxCell id="rel_proj_rev" value="0..1 : N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;startArrow=ERzeroToOne;" parent="1" source="tbl_proj" target="tbl_rev" edge="1">
+                <mxCell id="rel_proj_rev" value="0..1 : N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;startArrow=ERzeroToOne;strokeColor=#374151;strokeWidth=1.5;fontColor=#111827;labelBackgroundColor=#ffffff;" parent="1" source="tbl_proj" target="tbl_rev" edge="1">
                     <mxGeometry relative="1" as="geometry">
                         <Array as="points">
                             <mxPoint x="195" y="660"/>

@@ -1,6 +1,6 @@
 <mxfile host="app.diagrams.net" modified="2026-12-13T13:15:00.000Z" agent="Antigravity" version="24.7.17">
   <diagram id="scd2-example" name="SCD Type 2 Example (Employee 35)">
-    <mxGraphModel dx="1420" dy="920" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1360" pageHeight="920" math="0" shadow="0">
+    <mxGraphModel background="#ffffff" dx="1420" dy="920" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1360" pageHeight="920" math="0" shadow="0">
       <root>
         <mxCell id="0"/>
         <mxCell id="1" parent="0"/>
@@ -54,37 +54,37 @@
         </mxCell>
 
         <!-- Arrows -->
-        <mxCell id="arr_emp_sp" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="1" source="oltp_emp35" target="sp_scd2_box">
+        <mxCell id="arr_emp_sp" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#374151;strokeWidth=1.5;fontColor=#111827;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="oltp_emp35" target="sp_scd2_box">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="arr_hist_sp" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="1" source="oltp_hist35" target="sp_scd2_box">
+        <mxCell id="arr_hist_sp" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#374151;strokeWidth=1.5;fontColor=#111827;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="oltp_hist35" target="sp_scd2_box">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="arr_sp_v1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="1" source="sp_scd2_box" target="dwh_v1">
+        <mxCell id="arr_sp_v1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#374151;strokeWidth=1.5;fontColor=#111827;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="sp_scd2_box" target="dwh_v1">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="arr_sp_v2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="1" source="sp_scd2_box" target="dwh_v2">
+        <mxCell id="arr_sp_v2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#374151;strokeWidth=1.5;fontColor=#111827;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="sp_scd2_box" target="dwh_v2">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="arr_sp_v3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="1" source="sp_scd2_box" target="dwh_v3">
+        <mxCell id="arr_sp_v3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#374151;strokeWidth=1.5;fontColor=#111827;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="sp_scd2_box" target="dwh_v3">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="arr_sp_v4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="1" source="sp_scd2_box" target="dwh_v4">
+        <mxCell id="arr_sp_v4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#374151;strokeWidth=1.5;fontColor=#111827;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="sp_scd2_box" target="dwh_v4">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="arr_v1_v2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="1" source="dwh_v1" target="dwh_v2">
+        <mxCell id="arr_v1_v2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#374151;strokeWidth=1.5;fontColor=#111827;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="dwh_v1" target="dwh_v2">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="arr_v2_v3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="1" source="dwh_v2" target="dwh_v3">
+        <mxCell id="arr_v2_v3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#374151;strokeWidth=1.5;fontColor=#111827;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="dwh_v2" target="dwh_v3">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="arr_v3_v4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="1" source="dwh_v3" target="dwh_v4">
+        <mxCell id="arr_v3_v4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#374151;strokeWidth=1.5;fontColor=#111827;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="dwh_v3" target="dwh_v4">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="arr_v2_fact" value="2023-11-09 matches" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;" edge="1" parent="1" source="dwh_v2" target="fact_match_box">
+        <mxCell id="arr_v2_fact" value="2023-11-09 matches" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#374151;strokeWidth=1.5;fontColor=#111827;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="dwh_v2" target="fact_match_box">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="arr_v4_transfer" value="Live transfer expires v4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;" edge="1" parent="1" source="dwh_v4" target="live_transfer_box">
+        <mxCell id="arr_v4_transfer" value="Live transfer expires v4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;strokeColor=#374151;strokeWidth=1.5;fontColor=#111827;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="dwh_v4" target="live_transfer_box">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
       </root>

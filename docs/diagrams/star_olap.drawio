@@ -1,6 +1,6 @@
 <mxfile host="app.diagrams.net" modified="2026-12-09T13:00:00.000Z" agent="Antigravity" version="24.7.17">
   <diagram id="star-olap" name="OLAP Star Schema (employee_dwh)">
-    <mxGraphModel dx="1420" dy="860" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="900" math="0" shadow="0">
+    <mxGraphModel background="#ffffff" dx="1420" dy="860" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1400" pageHeight="900" math="0" shadow="0">
       <root>
         <mxCell id="0"/>
         <mxCell id="1" parent="0"/>
@@ -46,16 +46,16 @@
         </mxCell>
 
         <!-- Star Schema Relationships (1 Dimension -> N Facts) -->
-        <mxCell id="star_emp" value="1 : N (employee_key)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;startArrow=ERone;" edge="1" parent="1" source="dim_emp" target="fact_reviews">
+        <mxCell id="star_emp" value="1 : N (employee_key)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;startArrow=ERone;strokeColor=#374151;strokeWidth=1.5;fontColor=#111827;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="dim_emp" target="fact_reviews">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="star_dept" value="1 : N (department_key)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;startArrow=ERone;" edge="1" parent="1" source="dim_dept" target="fact_reviews">
+        <mxCell id="star_dept" value="1 : N (department_key)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;startArrow=ERone;strokeColor=#374151;strokeWidth=1.5;fontColor=#111827;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="dim_dept" target="fact_reviews">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="star_proj" value="1 : N (project_key)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;startArrow=ERone;" edge="1" parent="1" source="dim_proj" target="fact_reviews">
+        <mxCell id="star_proj" value="1 : N (project_key)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;startArrow=ERone;strokeColor=#374151;strokeWidth=1.5;fontColor=#111827;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="dim_proj" target="fact_reviews">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
-        <mxCell id="star_date" value="1 : N (date_key)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;startArrow=ERone;" edge="1" parent="1" source="dim_date" target="fact_reviews">
+        <mxCell id="star_date" value="1 : N (date_key)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;endArrow=ERmany;startArrow=ERone;strokeColor=#374151;strokeWidth=1.5;fontColor=#111827;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="dim_date" target="fact_reviews">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
       </root>
