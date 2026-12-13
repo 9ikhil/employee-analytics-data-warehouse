@@ -1,0 +1,32 @@
+sequenceDiagram
+    autonumber
+    participant UI as 1_Employee_Management.py
+    participant Mgr as EmployeeManager
+    participant OLTP as MySQL employee_oltp
+    participant DWH as MySQL employee_dwh
+
+    Note over UI,DWH: Part A - Live Department Transfer Flow
+    UI->>Mgr: update_employee_department(emp_id, new_dept, role, level, salary, eff_date, return_details=True)
+    activate Mgr
+    Mgr->>OLTP: BEGIN TRANSACTION + SELECT ... FROM Employees WHERE employee_id=%s FOR UPDATE
+    Mgr->>OLTP: INSERT INTO Employee_History (old dept/role/level/salary + eff_date)
+    Mgr->>OLTP: UPDATE Employees SET new dept/role/level/salary
+    OLTP-->>Mgr: COMMIT (or ROLLBACK on OLTP error)
+
+    Mgr->>DWH: CALL sp_scd2_dim_employee_single(emp_id)
+    activate DWH
+    DWH->>DWH: Step 2a Expire old is_current=1 row (end_date = new_start - 1 day)
+    DWH->>DWH: Step 2b Update in place if same start_date
+    DWH->>DWH: Step 2c Insert new is_current=1 row (end_date = 9999-12-31)
+    DWH-->>Mgr: COMMIT or SQL Error
+    deactivate DWH
+
+    Mgr-->>UI: DepartmentChangeResult(updated, oltp_committed, dwh_synced, error_message)
+    deactivate Mgr
+    UI->>UI: Render OLTP & DWH status banners separately
+
+    Note over OLTP,DWH: Part B - Batch Orchestrator sp_run_full_etl()
+    DWH->>DWH: 1. sp_load_dim_department() -> Dim_Department
+    DWH->>DWH: 2. sp_load_dim_project() -> Dim_Project (-1 preserved)
+    DWH->>DWH: 3. sp_scd2_dim_employee() -> Dim_Employee (set-based SCD2)
+    OLTP-->>DWH: 4. sp_load_fact_reviews() -> Fact_PerformanceReviews (SCD2 date lookup + COALESCE project -1)
