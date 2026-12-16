@@ -1,0 +1,123 @@
+<mxfile host="app.diagrams.net" modified="2026-12-13T13:35:00.000Z" agent="Antigravity" version="24.7.17">
+  <diagram id="oop-arch" name="Python OOP &amp; Design Patterns Architecture">
+    <mxGraphModel background="#ffffff" dx="1500" dy="960" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1460" pageHeight="960" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <!-- Title -->
+        <mxCell id="oop_title" value="Python OOP &amp; Design Patterns Architecture (Singleton, Factory, Repository Managers, Entities)" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fontSize=15;fillColor=#f5f5f5;strokeColor=#666666;fontColor=#111827;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="1380" height="44" as="geometry"/>
+        </mxCell>
+
+        <!-- Factory & Config (Top Row) -->
+        <mxCell id="cls_cfg" value="&lt;&lt;dataclass(frozen=True)&gt;&gt;&#xa;DatabaseConfig (src/config.py)" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=38;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#111827;" vertex="1" parent="1">
+          <mxGeometry x="40" y="90" width="290" height="150" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_cfg_body" value="+ host, port, user, password [repr=False]&#xa;+ staging_schema, oltp_schema, dwh_schema&#xa;+ ssl_ca, use_mock&#xa;------------------------------------------&#xa;+ load_config() : DatabaseConfig&#xa;+ validate(), schema_name(alias)" style="text;strokeColor=none;fillColor=#ffffff;fontColor=#111827;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;fontSize=11;" vertex="1" parent="cls_cfg">
+          <mxGeometry y="38" width="290" height="112" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="cls_factory" value="&lt;&lt;Factory Pattern&gt;&gt;&#xa;src/factory.py" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=38;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#e1d5e7;strokeColor=#9673a6;fontColor=#111827;" vertex="1" parent="1">
+          <mxGeometry x="410" y="90" width="320" height="125" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_factory_body" value="+ should_use_mock() : bool&#xa;+ get_managers(use_mock=None)&#xa;  -&gt; USE_MOCK=0: Real MySQL Managers&#xa;  -&gt; USE_MOCK=1: Mock*Managers(_DemoStore)" style="text;strokeColor=none;fillColor=#ffffff;fontColor=#111827;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;fontSize=11;" vertex="1" parent="cls_factory">
+          <mxGeometry y="38" width="320" height="87" as="geometry"/>
+        </mxCell>
+
+        <!-- Singleton DatabaseConnection -->
+        <mxCell id="cls_db" value="&lt;&lt;Singleton Pattern&gt;&gt;&#xa;DatabaseConnection (src/db_manager.py)" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=38;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#ffe6cc;strokeColor=#d79b00;strokeWidth=2;fontColor=#111827;" vertex="1" parent="1">
+          <mxGeometry x="820" y="85" width="340" height="190" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_db_body" value="- _instance : DatabaseConnection&#xa;- _connections : dict[(thread_id, schema), conn]&#xa;- _conn_lock : threading.RLock&#xa;------------------------------------------&#xa;+ get_instance(config), reset_instance()&#xa;+ get_connection(schema), get_cursor()&#xa;+ transaction(schema), execute_query()&#xa;+ execute_write(), call_procedure(), close_all()" style="text;strokeColor=none;fillColor=#fffaf0;fontColor=#111827;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;fontSize=11;" vertex="1" parent="cls_db">
+          <mxGeometry y="38" width="340" height="152" as="geometry"/>
+        </mxCell>
+
+        <!-- BaseManager -->
+        <mxCell id="cls_base" value="BaseManager (src/managers/base_manager.py)" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#111827;" vertex="1" parent="1">
+          <mxGeometry x="820" y="325" width="340" height="130" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_base_body" value="Delegates DB I/O to Singleton via self.db&#xa;(managers stay independent instances)&#xa;------------------------------------------&#xa;+ fetch_all(), fetch_one(), fetch_df()&#xa;+ execute_write(), call_procedure()" style="text;strokeColor=none;fillColor=#ffffff;fontColor=#111827;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;fontSize=11;" vertex="1" parent="cls_base">
+          <mxGeometry y="28" width="340" height="102" as="geometry"/>
+        </mxCell>
+
+        <!-- 4 Real Managers -->
+        <mxCell id="cls_emp_mgr" value="EmployeeManager" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#111827;" vertex="1" parent="1">
+          <mxGeometry x="380" y="510" width="245" height="150" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_emp_mgr_body" value="+ add_employee(emp, sync_dwh)&#xa;+ get_employee(), list_employees()&#xa;+ update_employee()&#xa;+ update_employee_department()&#xa;+ delete_employee(), list_departments()&#xa;+ get_employee_scd_history()" style="text;strokeColor=none;fillColor=#ffffff;fontColor=#111827;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;fontSize=11;" vertex="1" parent="cls_emp_mgr">
+          <mxGeometry y="28" width="245" height="122" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="cls_proj_mgr" value="ProjectManager" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#111827;" vertex="1" parent="1">
+          <mxGeometry x="645" y="510" width="235" height="150" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_proj_mgr_body" value="+ create_project(proj)&#xa;+ get_project(), list_projects()&#xa;+ update_project()&#xa;+ assign_employee() [FOR UPDATE]&#xa;+ get_project_assignments()" style="text;strokeColor=none;fillColor=#ffffff;fontColor=#111827;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;fontSize=11;" vertex="1" parent="cls_proj_mgr">
+          <mxGeometry y="28" width="235" height="122" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="cls_rev_mgr" value="ReviewManager" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#111827;" vertex="1" parent="1">
+          <mxGeometry x="900" y="510" width="235" height="130" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_rev_mgr_body" value="+ submit_review(rev)&#xa;+ get_review(), list_reviews()&#xa;+ update_review()" style="text;strokeColor=none;fillColor=#ffffff;fontColor=#111827;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;fontSize=11;" vertex="1" parent="cls_rev_mgr">
+          <mxGeometry y="28" width="235" height="102" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="cls_ana_mgr" value="AnalyticsManager" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#111827;" vertex="1" parent="1">
+          <mxGeometry x="1155" y="510" width="265" height="160" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_ana_mgr_body" value="+ kpi_summary()&#xa;+ yoy_performance_trend()&#xa;+ top_performers_by_department()&#xa;+ top_performers_summary()&#xa;+ attrition_risk_by_department()&#xa;+ project_bottlenecks()&#xa;+ employee_scd_history()" style="text;strokeColor=none;fillColor=#ffffff;fontColor=#111827;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;fontSize=11;" vertex="1" parent="cls_ana_mgr">
+          <mxGeometry y="28" width="265" height="132" as="geometry"/>
+        </mxCell>
+
+        <!-- Mock Managers & _DemoStore -->
+        <mxCell id="cls_mock" value="&lt;&lt;Mock Parity (USE_MOCK=1)&gt;&gt;&#xa;src/mocks/mock_managers.py" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=38;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#111827;" vertex="1" parent="1">
+          <mxGeometry x="40" y="295" width="300" height="165" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_mock_body" value="_DemoStore (in-memory lists: 9001..9004)&#xa;- MockEmployeeManager&#xa;- MockProjectManager&#xa;- MockReviewManager&#xa;- MockAnalyticsManager&#xa;* Identical API &amp; validation; 0 DB calls" style="text;strokeColor=none;fillColor=#ffffff;fontColor=#111827;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;fontSize=11;" vertex="1" parent="cls_mock">
+          <mxGeometry y="38" width="300" height="127" as="geometry"/>
+        </mxCell>
+
+        <!-- Entities & Helpers -->
+        <mxCell id="cls_ent" value="Domain Entities &amp; Validation Helpers (src/entities/)" style="swimlane;fontStyle=1;childLayout=stackLayout;horizontal=1;startSize=28;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=1;marginBottom=0;fillColor=#f5f5f5;strokeColor=#666666;fontColor=#111827;" vertex="1" parent="1">
+          <mxGeometry x="40" y="510" width="300" height="160" as="geometry"/>
+        </mxCell>
+        <mxCell id="cls_ent_body" value="- Employee, Project, Review dataclasses&#xa;  (validate(), to_dict())&#xa;- _helpers.py: coerce_date(),&#xa;  validate_assignment_inputs/rules(),&#xa;  validate_review_dates() [2015..2035]&#xa;* Shared identically by Real &amp; Mock managers" style="text;strokeColor=none;fillColor=#ffffff;fontColor=#111827;align=left;verticalAlign=top;spacingLeft=8;spacingRight=8;overflow=hidden;rotatable=0;fontSize=11;" vertex="1" parent="cls_ent">
+          <mxGeometry y="28" width="300" height="132" as="geometry"/>
+        </mxCell>
+
+        <!-- Relationships -->
+        <mxCell id="oop_fac_cfg" value="reads" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#374151;strokeWidth=1.5;fontColor=#111827;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="cls_factory" target="cls_cfg">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="oop_fac_db" value="initializes" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#374151;strokeWidth=1.5;fontColor=#111827;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="cls_factory" target="cls_db">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="oop_fac_mock" value="USE_MOCK=1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;strokeColor=#374151;strokeWidth=1.5;fontColor=#111827;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="cls_factory" target="cls_mock">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="oop_base_db" value="inherits / delegates self.db" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=0;strokeColor=#374151;strokeWidth=1.5;fontColor=#111827;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="cls_base" target="cls_db">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="oop_emp_base" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=0;strokeColor=#374151;strokeWidth=1.5;fontColor=#111827;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="cls_emp_mgr" target="cls_base">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="oop_proj_base" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=0;strokeColor=#374151;strokeWidth=1.5;fontColor=#111827;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="cls_proj_mgr" target="cls_base">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="oop_rev_base" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=0;strokeColor=#374151;strokeWidth=1.5;fontColor=#111827;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="cls_rev_mgr" target="cls_base">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="oop_ana_base" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=block;endFill=0;strokeColor=#374151;strokeWidth=1.5;fontColor=#111827;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="cls_ana_mgr" target="cls_base">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="oop_mock_ent" value="validates with" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;strokeColor=#374151;strokeWidth=1.5;fontColor=#111827;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="cls_mock" target="cls_ent">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="oop_emp_ent" value="validates with" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;strokeColor=#374151;strokeWidth=1.5;fontColor=#111827;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="cls_emp_mgr" target="cls_ent">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
