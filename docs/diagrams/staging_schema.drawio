@@ -1,6 +1,6 @@
 <mxfile host="app.diagrams.net" modified="2026-12-13T13:15:00.000Z" agent="Antigravity" version="24.7.17">
   <diagram id="staging-schema" name="Staging Schema (employee_staging)">
-    <mxGraphModel dx="1320" dy="820" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1280" pageHeight="920" math="0" shadow="0">
+    <mxGraphModel background="#ffffff" dx="1320" dy="820" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1280" pageHeight="920" math="0" shadow="0">
       <root>
         <mxCell id="0"/>
         <mxCell id="1" parent="0"/>
@@ -32,7 +32,7 @@
         </mxCell>
 
         <!-- Logical Relationship Arrow -->
-        <mxCell id="rel_stg_logical" value="Logical link (no FK):&#xa;EmployeeNumber = employee_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;endArrow=ERmany;startArrow=ERone;" edge="1" parent="1" source="tbl_stg_emp" target="tbl_stg_hist">
+        <mxCell id="rel_stg_logical" value="Logical link (no FK):&#xa;EmployeeNumber = employee_id" style="edgeStyle=orthogonalEdgeStyle;rounded=0;orthogonalLoop=1;jettySize=auto;html=1;dashed=1;endArrow=ERmany;startArrow=ERone;strokeColor=#374151;strokeWidth=1.5;fontColor=#111827;labelBackgroundColor=#ffffff;" edge="1" parent="1" source="tbl_stg_emp" target="tbl_stg_hist">
           <mxGeometry relative="1" as="geometry"/>
         </mxCell>
       </root>
