@@ -16,8 +16,10 @@ if str(ROOT_DIR) not in sys.path:
 
 from app.shell import (  # noqa: E402
     initialize_app_state,
+    has_access,
     inject_shell_styles,
     render_mode_banner,
+    require_page_access,
     sanitize_error_message,
 )
 from src.db_manager import DatabaseError  # noqa: E402
@@ -364,7 +366,7 @@ def _render_assign_tab(proj_mgr: Any, emp_mgr: Any, use_mock: bool) -> None:
         )
     emp_record = None
     try:
-        emp_record = emp_mgr.get_employee(int(employee_id))
+        emp_record = emp_mgr.get_employee_assignment_profile(int(employee_id))
     except Exception as exc:
         st.error(f"Unable to inspect employee {employee_id}: {sanitize_error_message(exc)}")
 
@@ -571,6 +573,9 @@ def render_page() -> None:
     st.caption("Manage projects, schedules, budgets, and validated employee-to-project allocations.")
     render_mode_banner(state)
 
+    if not require_page_access(state, "projects.read", "Project Management"):
+        return
+
     if not state.is_ready or state.project_manager is None or state.employee_manager is None:
         st.info(
             "Project workflows require initialized managers. Resolve the configuration/connection issue "
@@ -586,26 +591,27 @@ def render_page() -> None:
         st.error(f"Unable to load departments: {sanitize_error_message(exc)}")
         departments = []
 
-    tab_dir, tab_create, tab_update, tab_assign, tab_assign_dir = st.tabs(
-        [
-            "Project Directory",
-            "Create Project",
-            "Update Project",
-            "Assign Employee",
-            "Assignment Directory",
-        ]
-    )
-
-    with tab_dir:
-        _render_directory_tab(proj_mgr, departments, state.use_mock)
-    with tab_create:
-        _render_create_tab(proj_mgr, departments, state.use_mock)
-    with tab_update:
-        _render_update_tab(proj_mgr, departments, state.use_mock)
-    with tab_assign:
-        _render_assign_tab(proj_mgr, emp_mgr, state.use_mock)
-    with tab_assign_dir:
-        _render_assignments_directory_tab(proj_mgr, state.use_mock)
+    tab_specs = [
+        ("Project Directory", "projects.read", lambda: _render_directory_tab(
+            proj_mgr, departments, state.use_mock
+        )),
+        ("Create Project", "projects.write", lambda: _render_create_tab(
+            proj_mgr, departments, state.use_mock
+        )),
+        ("Update Project", "projects.write", lambda: _render_update_tab(
+            proj_mgr, departments, state.use_mock
+        )),
+        ("Assign Employee", "projects.write", lambda: _render_assign_tab(
+            proj_mgr, emp_mgr, state.use_mock
+        )),
+        ("Assignment Directory", "projects.read", lambda: _render_assignments_directory_tab(
+            proj_mgr, state.use_mock
+        )),
+    ]
+    visible_tabs = [spec for spec in tab_specs if has_access(state, spec[1])]
+    for tab, (_, _, renderer) in zip(st.tabs([spec[0] for spec in visible_tabs]), visible_tabs):
+        with tab:
+            renderer()
 
 
 render_page()

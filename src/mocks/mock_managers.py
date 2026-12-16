@@ -21,12 +21,65 @@ from src.entities.employee import Employee
 from src.entities.project import VALID_PROJECT_STATUSES, Project
 from src.entities.review import Review
 from src.managers.employee_manager import DepartmentChangeResult
+from src.managers.auth_manager import hash_password, verify_password
+from src.permissions import (
+    AuthenticationError,
+    requires_any_permission,
+    requires_permission,
+)
+from src.entities.user import AuthenticatedUser
 
 
 class _DemoStore:
     """In-memory demonstration dataset shared across mock managers."""
 
     def __init__(self) -> None:
+        self.auth_users: list[dict[str, Any]] = [
+            {
+                "user_id": 1,
+                "username": "[DEMO] admin",
+                "role_name": "admin",
+                "employee_id": None,
+                "is_active": True,
+                "created_at": "Demo session",
+                "last_login_at": None,
+                "password_hash": None,
+                "is_demo": True,
+            },
+            {
+                "user_id": 2,
+                "username": "[DEMO] hr",
+                "role_name": "hr",
+                "employee_id": None,
+                "is_active": True,
+                "created_at": "Demo session",
+                "last_login_at": None,
+                "password_hash": None,
+                "is_demo": True,
+            },
+            {
+                "user_id": 3,
+                "username": "[DEMO] project-manager",
+                "role_name": "project_manager",
+                "employee_id": None,
+                "is_active": True,
+                "created_at": "Demo session",
+                "last_login_at": None,
+                "password_hash": None,
+                "is_demo": True,
+            },
+            {
+                "user_id": 4,
+                "username": "[DEMO] analyst",
+                "role_name": "analyst",
+                "employee_id": None,
+                "is_active": True,
+                "created_at": "Demo session",
+                "last_login_at": None,
+                "password_hash": None,
+                "is_demo": True,
+            },
+        ]
         self.departments: list[dict[str, Any]] = [
             {"department_id": 1, "department_name": "Human Resources"},
             {"department_id": 2, "department_name": "Research & Development"},
@@ -315,9 +368,18 @@ class _DemoStore:
 class MockEmployeeManager:
     """In-memory demonstration counterpart of EmployeeManager."""
 
-    def __init__(self, store: _DemoStore | None = None) -> None:
+    def __init__(
+        self,
+        store: _DemoStore | None = None,
+        current_user: AuthenticatedUser | None = None,
+    ) -> None:
         self._store = store or _DemoStore()
+        self.current_user = current_user
 
+    def set_current_user(self, current_user: AuthenticatedUser | None) -> None:
+        self.current_user = current_user
+
+    @requires_permission("employees.write")
     def add_employee(self, emp: Employee, sync_dwh: bool = True) -> int:
         emp.validate()
         if emp.employee_id is not None and any(
@@ -357,12 +419,55 @@ class MockEmployeeManager:
             )
         return new_id
 
+    @requires_permission("employees.profile.read")
     def get_employee(self, employee_id: int) -> dict[str, Any] | None:
         for e in self._store.employees:
             if e["employee_id"] == int(employee_id):
                 return dict(e)
         return None
 
+    @requires_permission("projects.write")
+    def get_employee_assignment_profile(self, employee_id: int) -> dict[str, Any] | None:
+        employee = next(
+            (item for item in self._store.employees if item["employee_id"] == int(employee_id)),
+            None,
+        )
+        if employee is None:
+            return None
+        return {
+            key: employee[key]
+            for key in (
+                "employee_id",
+                "first_name",
+                "last_name",
+                "job_role",
+                "hire_date",
+                "department_id",
+                "department_name",
+            )
+        }
+
+    @requires_permission("reviews.submit")
+    def get_employee_review_profile(self, employee_id: int) -> dict[str, Any] | None:
+        employee = next(
+            (item for item in self._store.employees if item["employee_id"] == int(employee_id)),
+            None,
+        )
+        if employee is None:
+            return None
+        return {
+            key: employee[key]
+            for key in (
+                "employee_id",
+                "first_name",
+                "last_name",
+                "hire_date",
+                "department_id",
+                "department_name",
+            )
+        }
+
+    @requires_permission("employees.directory.read")
     def list_employees(
         self,
         department_id: int | None = None,
@@ -407,6 +512,7 @@ class MockEmployeeManager:
             return pd.DataFrame(columns=cols)
         return pd.DataFrame(sliced)[cols]
 
+    @requires_permission("employees.write")
     def update_employee(self, employee_id: int, sync_dwh: bool = True, **fields: Any) -> bool:
         emp = next((e for e in self._store.employees if e["employee_id"] == int(employee_id)), None)
         if emp is None or not fields:
@@ -439,6 +545,7 @@ class MockEmployeeManager:
                     h["overtime"] = emp["overtime"]
         return True
 
+    @requires_permission("employees.write")
     def update_employee_department(
         self,
         employee_id: int,
@@ -514,14 +621,17 @@ class MockEmployeeManager:
         )
         return DepartmentChangeResult(True, True, True) if return_details else True
 
+    @requires_permission("employees.write")
     def delete_employee(self, employee_id: int) -> bool:
         before = len(self._store.employees)
         self._store.employees = [e for e in self._store.employees if e["employee_id"] != int(employee_id)]
         return len(self._store.employees) < before
 
+    @requires_any_permission("employees.directory.read", "analytics.full")
     def list_departments(self) -> list[dict[str, Any]]:
         return [dict(d) for d in self._store.departments]
 
+    @requires_any_permission("employees.scd.read", "analytics.scd")
     def get_employee_scd_history(self, employee_id: int) -> pd.DataFrame:
         rows = [dict(h) for h in self._store.scd_history if h["employee_id"] == int(employee_id)]
         rows.sort(key=lambda r: (r["start_date"], r["employee_key"]))
@@ -551,9 +661,18 @@ class MockEmployeeManager:
 class MockProjectManager:
     """In-memory demonstration counterpart of ProjectManager."""
 
-    def __init__(self, store: _DemoStore | None = None) -> None:
+    def __init__(
+        self,
+        store: _DemoStore | None = None,
+        current_user: AuthenticatedUser | None = None,
+    ) -> None:
         self._store = store or _DemoStore()
+        self.current_user = current_user
 
+    def set_current_user(self, current_user: AuthenticatedUser | None) -> None:
+        self.current_user = current_user
+
+    @requires_permission("projects.write")
     def create_project(self, p: Project) -> int:
         p.validate()
         new_id = p.project_id or (max((x["project_id"] for x in self._store.projects), default=900) + 1)
@@ -566,12 +685,14 @@ class MockProjectManager:
         )
         return new_id
 
+    @requires_permission("projects.read")
     def get_project(self, project_id: int) -> dict[str, Any] | None:
         for p in self._store.projects:
             if p["project_id"] == int(project_id):
                 return dict(p)
         return None
 
+    @requires_permission("projects.read")
     def list_projects(
         self,
         department_id: int | None = None,
@@ -616,6 +737,7 @@ class MockProjectManager:
             return pd.DataFrame(columns=cols)
         return pd.DataFrame(enriched)[cols]
 
+    @requires_permission("projects.write")
     def update_project(self, project_id: int, **fields: Any) -> bool:
         proj = next((p for p in self._store.projects if p["project_id"] == int(project_id)), None)
         if proj is None or not fields:
@@ -640,6 +762,7 @@ class MockProjectManager:
             proj["department_name"] = self._store._dept_map.get(int(proj["department_id"]), "Unknown")
         return True
 
+    @requires_permission("projects.write")
     def assign_employee(
         self,
         employee_id: int,
@@ -685,6 +808,7 @@ class MockProjectManager:
         )
         return new_id
 
+    @requires_permission("projects.read")
     def get_project_assignments(
         self,
         project_id: int | None = None,
@@ -740,9 +864,18 @@ class MockProjectManager:
 class MockReviewManager:
     """In-memory demonstration counterpart of ReviewManager."""
 
-    def __init__(self, store: _DemoStore | None = None) -> None:
+    def __init__(
+        self,
+        store: _DemoStore | None = None,
+        current_user: AuthenticatedUser | None = None,
+    ) -> None:
         self._store = store or _DemoStore()
+        self.current_user = current_user
 
+    def set_current_user(self, current_user: AuthenticatedUser | None) -> None:
+        self.current_user = current_user
+
+    @requires_permission("reviews.submit")
     def submit_review(self, r: Review) -> int:
         r.validate()
         emp = next((e for e in self._store.employees if e["employee_id"] == int(r.employee_id)), None)
@@ -755,6 +888,7 @@ class MockReviewManager:
         self._store.reviews.append({**r.to_dict(), "review_id": new_id})
         return new_id
 
+    @requires_permission("reviews.read")
     def get_review(self, review_id: int) -> dict[str, Any] | None:
         emp_map = {e["employee_id"]: f"{e['first_name']} {e['last_name']}" for e in self._store.employees}
         proj_map = {p["project_id"]: p["project_name"] for p in self._store.projects}
@@ -767,6 +901,7 @@ class MockReviewManager:
                 }
         return None
 
+    @requires_permission("reviews.read")
     def list_reviews(
         self,
         employee_id: int | None = None,
@@ -820,6 +955,7 @@ class MockReviewManager:
             return pd.DataFrame(columns=cols)
         return pd.DataFrame(enriched)[cols]
 
+    @requires_permission("reviews.write")
     def update_review(self, review_id: int, **fields: Any) -> bool:
         rev = next((r for r in self._store.reviews if r["review_id"] == int(review_id)), None)
         if rev is None or not fields:
@@ -855,9 +991,18 @@ class MockReviewManager:
 class MockAnalyticsManager:
     """In-memory demonstration counterpart of AnalyticsManager."""
 
-    def __init__(self, store: _DemoStore | None = None) -> None:
+    def __init__(
+        self,
+        store: _DemoStore | None = None,
+        current_user: AuthenticatedUser | None = None,
+    ) -> None:
         self._store = store or _DemoStore()
+        self.current_user = current_user
 
+    def set_current_user(self, current_user: AuthenticatedUser | None) -> None:
+        self.current_user = current_user
+
+    @requires_permission("analytics.kpi")
     def kpi_summary(self) -> dict[str, Any]:
         total_emp = len(self._store.employees)
         attr_cnt = sum(1 for e in self._store.employees if e["attrition"] == "Y")
@@ -877,6 +1022,7 @@ class MockAnalyticsManager:
             "active_projects": active_proj,
         }
 
+    @requires_permission("analytics.full")
     def yoy_performance_trend(self, department: str | None = None) -> pd.DataFrame:
         emp_dept = {e["employee_id"]: e["department_name"] for e in self._store.employees}
         rows = []
@@ -905,6 +1051,7 @@ class MockAnalyticsManager:
         df["yoy_rating_delta"] = (df["avg_rating"] - df["prev_year_avg_rating"]).round(4)
         return df.sort_values(["year", "department_name"]).reset_index(drop=True)
 
+    @requires_permission("analytics.full")
     def top_performers_by_department(
         self,
         top_n: int = 3,
@@ -950,6 +1097,7 @@ class MockAnalyticsManager:
             return df.iloc[int(offset) : int(offset) + int(limit)].reset_index(drop=True)
         return df
 
+    @requires_permission("analytics.full")
     def top_performers_summary(
         self,
         top_n: int = 3,
@@ -962,6 +1110,7 @@ class MockAnalyticsManager:
         rank_counts = {int(k): int(v) for k, v in vc.items()}
         return {"total_rows": sum(rank_counts.values()), "rank_counts": rank_counts}
 
+    @requires_permission("analytics.full")
     def attrition_risk_by_department(self) -> pd.DataFrame:
         cols = [
             "department_name",
@@ -1002,6 +1151,7 @@ class MockAnalyticsManager:
         )
         return merged.reset_index(drop=True)[cols]
 
+    @requires_permission("analytics.project")
     def project_bottlenecks(self) -> pd.DataFrame:
         cols = [
             "project_id",
@@ -1052,5 +1202,181 @@ class MockAnalyticsManager:
             )
         return pd.DataFrame(rows)[cols]
 
+    @requires_permission("analytics.scd")
     def employee_scd_history(self, employee_id: int) -> pd.DataFrame:
-        return MockEmployeeManager(self._store).get_employee_scd_history(employee_id)
+        return MockEmployeeManager(self._store, self.current_user).get_employee_scd_history(employee_id)
+
+
+class MockAuthManager:
+    """In-memory authentication and user administration for explicitly labeled demo accounts."""
+
+    def __init__(
+        self,
+        store: _DemoStore | None = None,
+        current_user: AuthenticatedUser | None = None,
+    ) -> None:
+        self._store = store or _DemoStore()
+        self.current_user = current_user
+
+    def set_current_user(self, current_user: AuthenticatedUser | None) -> None:
+        self.current_user = current_user
+
+    def check_schema(self) -> None:
+        return None
+
+    def has_users(self) -> bool:
+        return any(bool(user["is_active"]) for user in self._store.auth_users)
+
+    def get_authenticated_user(self, user_id: int) -> AuthenticatedUser | None:
+        account = next(
+            (
+                user
+                for user in self._store.auth_users
+                if user["user_id"] == int(user_id) and user["is_active"]
+            ),
+            None,
+        )
+        if account is None:
+            return None
+        return AuthenticatedUser(
+            user_id=int(account["user_id"]),
+            username=str(account["username"]),
+            role=str(account["role_name"]),
+            employee_id=account["employee_id"],
+            is_demo=bool(account["is_demo"]),
+        )
+
+    def available_demo_roles(self) -> list[dict[str, str]]:
+        return [
+            {"role": str(user["role_name"]), "username": str(user["username"])}
+            for user in self._store.auth_users
+            if bool(user["is_active"]) and bool(user["is_demo"])
+        ]
+
+    def login_as_role(self, role: str) -> AuthenticatedUser:
+        role_name = str(role).strip().lower()
+        account = next(
+            (
+                user
+                for user in self._store.auth_users
+                if user["role_name"] == role_name and user["is_active"] and user["is_demo"]
+            ),
+            None,
+        )
+        if account is None:
+            raise AuthenticationError("That demo role is not available.")
+        return AuthenticatedUser(
+            user_id=int(account["user_id"]),
+            username=str(account["username"]),
+            role=str(account["role_name"]),
+            employee_id=account["employee_id"],
+            is_demo=True,
+        )
+
+    def authenticate(self, username: str, password: str) -> AuthenticatedUser:
+        normalized = str(username).strip().lower()
+        account = next(
+            (user for user in self._store.auth_users if user["username"].lower() == normalized),
+            None,
+        )
+        if (
+            account is None
+            or not account["is_active"]
+            or not account["password_hash"]
+            or not verify_password(password, str(account["password_hash"]))
+        ):
+            raise AuthenticationError("Invalid username or password.")
+        return AuthenticatedUser(
+            user_id=int(account["user_id"]),
+            username=str(account["username"]),
+            role=str(account["role_name"]),
+            employee_id=account["employee_id"],
+            is_demo=True,
+        )
+
+    @requires_permission("users.manage")
+    def list_users(self) -> list[dict[str, Any]]:
+        return [
+            {key: value for key, value in user.items() if key != "password_hash"}
+            for user in sorted(self._store.auth_users, key=lambda item: item["username"].lower())
+        ]
+
+    @requires_permission("users.manage")
+    def create_user(
+        self,
+        username: str,
+        password: str,
+        role: str,
+        employee_id: int | None = None,
+    ) -> int:
+        normalized = str(username).strip().lower()
+        if not normalized or any(user["username"].lower() == normalized for user in self._store.auth_users):
+            raise ValueError("Username is empty or already exists.")
+        role_name = str(role).strip().lower()
+        if role_name not in {"admin", "hr", "project_manager", "analyst"}:
+            raise ValueError(f"Unknown role {role!r}.")
+        user_id = max(int(user["user_id"]) for user in self._store.auth_users) + 1
+        self._store.auth_users.append(
+            {
+                "user_id": user_id,
+                "username": normalized,
+                "role_name": role_name,
+                "employee_id": employee_id,
+                "is_active": True,
+                "created_at": "Demo session",
+                "last_login_at": None,
+                "password_hash": hash_password(password),
+                "is_demo": False,
+            }
+        )
+        return user_id
+
+    @requires_permission("users.manage")
+    def change_role(self, user_id: int, role: str) -> bool:
+        target = next((user for user in self._store.auth_users if user["user_id"] == int(user_id)), None)
+        role_name = str(role).strip().lower()
+        if target is None:
+            return False
+        if role_name not in {"admin", "hr", "project_manager", "analyst"}:
+            raise ValueError(f"Unknown role {role!r}.")
+        if (
+            self.current_user is not None
+            and int(user_id) == self.current_user.user_id
+            and role_name != "admin"
+        ):
+            raise ValueError("You cannot change your own Admin role.")
+        if target["role_name"] == "admin" and role_name != "admin":
+            other_admin = any(
+                user["is_active"] and user["role_name"] == "admin" and user["user_id"] != int(user_id)
+                for user in self._store.auth_users
+            )
+            if not other_admin:
+                raise ValueError("At least one active Admin account must remain.")
+        target["role_name"] = role_name
+        return True
+
+    @requires_permission("users.manage")
+    def set_active(self, user_id: int, is_active: bool) -> bool:
+        target_id = int(user_id)
+        if self.current_user is not None and target_id == self.current_user.user_id and not is_active:
+            raise ValueError("You cannot deactivate your own account.")
+        target = next((user for user in self._store.auth_users if user["user_id"] == target_id), None)
+        if target is None:
+            return False
+        if target["role_name"] == "admin" and not is_active:
+            other_admin = any(
+                user["is_active"] and user["role_name"] == "admin" and user["user_id"] != target_id
+                for user in self._store.auth_users
+            )
+            if not other_admin:
+                raise ValueError("At least one active Admin account must remain.")
+        target["is_active"] = bool(is_active)
+        return True
+
+    @requires_permission("users.manage")
+    def reset_password(self, user_id: int, password: str) -> bool:
+        target = next((user for user in self._store.auth_users if user["user_id"] == int(user_id)), None)
+        if target is None:
+            return False
+        target["password_hash"] = hash_password(password)
+        return True

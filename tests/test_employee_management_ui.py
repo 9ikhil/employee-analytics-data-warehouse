@@ -22,6 +22,7 @@ from src.managers.employee_manager import (
     SCD2SyncError,
 )
 from src.mocks.mock_managers import MockEmployeeManager
+from auth_support import TEST_ADMIN_USER, bind_test_user, login_demo
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 APP_ENTRY = str(ROOT_DIR / "app" / "streamlit_app.py")
@@ -45,7 +46,7 @@ def test_employee_manager_search_sql_and_partial_sync_error() -> None:
     db = DatabaseConnection.get_instance(
         DatabaseConfig(host="localhost", port=3306, user="u", password="p", use_mock=False)
     )
-    mgr = EmployeeManager()
+    mgr = EmployeeManager(current_user=TEST_ADMIN_USER)
 
     with patch.object(db, "execute_query", return_value=[]) as mock_q:
         mgr.list_employees(department_id=2, limit=25, offset=0, search="35")
@@ -98,6 +99,7 @@ def test_employee_ui_directory_search_and_empty_state_mock(monkeypatch: pytest.M
     monkeypatch.setattr(shell, "should_use_mock", lambda: True)
     at = AppTest.from_file(APP_ENTRY, default_timeout=20)
     at.run()
+    login_demo(at)
     at.switch_page("pages/1_Employee_Management.py").run()
 
     assert not at.exception
@@ -118,6 +120,7 @@ def test_employee_ui_onboarding_and_validation_mock(monkeypatch: pytest.MonkeyPa
     monkeypatch.setattr(shell, "should_use_mock", lambda: True)
     at = AppTest.from_file(APP_ENTRY, default_timeout=20)
     at.run()
+    login_demo(at)
     at.switch_page("pages/1_Employee_Management.py").run()
 
     # Invalid empty first_name -> validation error
@@ -151,6 +154,7 @@ def test_employee_ui_update_and_department_scd2_mock(monkeypatch: pytest.MonkeyP
     monkeypatch.setattr(shell, "should_use_mock", lambda: True)
     at = AppTest.from_file(APP_ENTRY, default_timeout=20)
     at.run()
+    login_demo(at)
     at.switch_page("pages/1_Employee_Management.py").run()
 
     # Employee ID and Department must be read-only on the attribute update form
@@ -181,7 +185,7 @@ def test_employee_ui_update_and_department_scd2_mock(monkeypatch: pytest.MonkeyP
 
 def test_employee_ui_reports_oltp_success_and_dwh_failure_separately(monkeypatch: pytest.MonkeyPatch) -> None:
     """When OLTP commits and DWH SCD2 proc fails, the UI must show OLTP success and DWH failure separately."""
-    mock_emp_mgr = MockEmployeeManager()
+    mock_emp_mgr = MockEmployeeManager(current_user=TEST_ADMIN_USER)
     partial_mgr = MagicMock(wraps=mock_emp_mgr)
     partial_mgr.update_employee_department.return_value = DepartmentChangeResult(
         updated=True,
@@ -199,6 +203,7 @@ def test_employee_ui_reports_oltp_success_and_dwh_failure_separately(monkeypatch
         project_manager=MagicMock(),
         review_manager=MagicMock(),
         analytics_manager=MagicMock(),
+        authenticated_user=TEST_ADMIN_USER,
         config_summary={
             "host": "localhost",
             "port": 3306,
@@ -251,6 +256,7 @@ def test_live_employee_ui_and_isolated_crud_cleanup(monkeypatch: pytest.MonkeyPa
     emp_mgr = None
     try:
         at.run()
+        bind_test_user(at)
         at.switch_page("pages/1_Employee_Management.py").run()
         assert not at.exception
         assert not at.error

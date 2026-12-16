@@ -12,6 +12,7 @@ from streamlit.testing.v1 import AppTest
 from app import shell
 from src.config import ConfigurationError, DatabaseConfig, load_config
 from src.db_manager import DatabaseConnection, DatabaseError
+from auth_support import login_demo
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 APP_ENTRY = str(ROOT_DIR / "app" / "streamlit_app.py")
@@ -50,6 +51,7 @@ def test_shell_mock_mode_renders_home_and_caches_managers(monkeypatch: pytest.Mo
 
     at = AppTest.from_file(APP_ENTRY, default_timeout=15)
     at.run()
+    login_demo(at)
 
     assert not at.exception
     assert not at.error
@@ -99,7 +101,7 @@ def test_shell_real_mode_caches_connection_and_hides_secrets(monkeypatch: pytest
 
     def fake_get_managers(*, use_mock=None):
         calls["get_managers"] += 1
-        return (MagicMock(), MagicMock(), MagicMock(), MagicMock())
+        return (MagicMock(), MagicMock(), MagicMock(), MagicMock(), MagicMock())
 
     monkeypatch.setattr(shell, "get_managers", fake_get_managers)
 
@@ -149,7 +151,11 @@ def test_shell_handles_config_and_connection_errors_gracefully(monkeypatch: pyte
     mock_db.get_connection.side_effect = DatabaseError(f"Access denied with password '{leaked_secret}'")
 
     monkeypatch.setattr(shell, "load_config", lambda *a, **kw: fake_cfg)
-    monkeypatch.setattr(shell, "get_managers", lambda use_mock=None: (MagicMock(), MagicMock(), MagicMock(), MagicMock()))
+    monkeypatch.setattr(
+        shell,
+        "get_managers",
+        lambda use_mock=None: (MagicMock(), MagicMock(), MagicMock(), MagicMock(), MagicMock()),
+    )
     monkeypatch.setattr(shell.DatabaseConnection, "get_instance", classmethod(lambda cls, config=None: mock_db))
 
     at2 = AppTest.from_file(APP_ENTRY, default_timeout=15)
@@ -182,6 +188,7 @@ def test_multipage_navigation_to_placeholders_in_mock_mode(
     monkeypatch.setattr(shell, "should_use_mock", lambda: True)
     at = AppTest.from_file(APP_ENTRY, default_timeout=15)
     at.run()
+    login_demo(at)
     assert not at.exception
 
     at.switch_page(page_rel_path).run()

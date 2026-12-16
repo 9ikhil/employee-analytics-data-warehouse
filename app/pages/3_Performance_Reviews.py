@@ -16,8 +16,10 @@ if str(ROOT_DIR) not in sys.path:
 
 from app.shell import (  # noqa: E402
     initialize_app_state,
+    has_access,
     inject_shell_styles,
     render_mode_banner,
+    require_page_access,
     sanitize_error_message,
 )
 from src.db_manager import DatabaseError  # noqa: E402
@@ -224,7 +226,7 @@ def _render_submit_tab(
 
     emp_record = None
     try:
-        emp_record = emp_mgr.get_employee(int(employee_id))
+        emp_record = emp_mgr.get_employee_review_profile(int(employee_id))
     except Exception as exc:
         st.error(f"Unable to load Employee ID {int(employee_id)}: {sanitize_error_message(exc)}")
 
@@ -321,12 +323,14 @@ def _render_detail_and_update_tab(
     project_ids: list[int],
     project_labels: dict[int, str],
     use_mock: bool,
+    editable: bool,
 ) -> None:
     """Render review detail lookup and controlled update workflow (no deletion)."""
-    st.subheader("Inspect & Update Review")
+    st.subheader("Inspect Review" if not editable else "Inspect & Update Review")
     st.caption(
-        "Inspect individual review records and apply controlled edits via `ReviewManager.update_review()`. "
         "Review ID and Employee ID are read-only."
+        if not editable
+        else "Inspect individual review records and apply controlled edits. Review ID and Employee ID are read-only."
     )
 
     default_id = int(st.session_state.get("rev_detail_loaded_id") or 1)
@@ -368,6 +372,9 @@ def _render_detail_and_update_tab(
         f"- **Review Date:** `{rev['review_date']}`\n"
         f"- **Comments:** {rev.get('reviewer_comments') or '_None_'}"
     )
+
+    if not editable:
+        return
 
     st.divider()
     st.markdown("#### Update Review")
@@ -484,6 +491,9 @@ def render_page() -> None:
     st.caption("Submit operational reviews, search review history with pagination, and inspect or update details.")
     render_mode_banner(state)
 
+    if not require_page_access(state, "reviews.read", "Performance Reviews"):
+        return
+
     if (
         not state.is_ready
         or state.review_manager is None
@@ -506,20 +516,24 @@ def render_page() -> None:
         st.error(f"Unable to load projects: {sanitize_error_message(exc)}")
         project_ids, project_labels = [], {}
 
-    tab_dir, tab_submit, tab_detail = st.tabs(
-        [
-            "Review Directory",
-            "Submit Review",
-            "Inspect & Update Review",
-        ]
-    )
-
-    with tab_dir:
-        _render_directory_tab(rev_mgr, project_ids, project_labels, state.use_mock)
-    with tab_submit:
-        _render_submit_tab(rev_mgr, emp_mgr, project_ids, project_labels, state.use_mock)
-    with tab_detail:
-        _render_detail_and_update_tab(rev_mgr, project_ids, project_labels, state.use_mock)
+    tab_specs = [
+        ("Review Directory", "reviews.read", lambda: _render_directory_tab(
+            rev_mgr, project_ids, project_labels, state.use_mock
+        )),
+        ("Submit Review", "reviews.submit", lambda: _render_submit_tab(
+            rev_mgr, emp_mgr, project_ids, project_labels, state.use_mock
+        )),
+        ("Inspect Review" if not has_access(state, "reviews.write") else "Inspect & Update Review",
+         "reviews.read",
+         lambda: _render_detail_and_update_tab(
+             rev_mgr, project_ids, project_labels, state.use_mock,
+             editable=has_access(state, "reviews.write"),
+         )),
+    ]
+    visible_tabs = [spec for spec in tab_specs if has_access(state, spec[1])]
+    for tab, (_, _, renderer) in zip(st.tabs([spec[0] for spec in visible_tabs]), visible_tabs):
+        with tab:
+            renderer()
 
 
 render_page()

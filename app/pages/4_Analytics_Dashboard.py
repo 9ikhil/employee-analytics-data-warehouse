@@ -16,8 +16,10 @@ if str(ROOT_DIR) not in sys.path:
 
 from app.shell import (  # noqa: E402
     initialize_app_state,
+    has_access,
     inject_shell_styles,
     render_mode_banner,
+    require_page_access,
     sanitize_error_message,
 )
 
@@ -444,6 +446,10 @@ def render_page() -> None:
     inject_shell_styles()
     state = initialize_app_state()
 
+    render_mode_banner(state)
+    if not require_page_access(state, "analytics.kpi", "Analytics Dashboard"):
+        return
+
     hdr_col, btn_col = st.columns([4, 1])
     with hdr_col:
         st.title("📊 Analytics Dashboard")
@@ -456,8 +462,6 @@ def render_page() -> None:
         if st.button("Refresh Analytics Data", use_container_width=True, key="analytics_refresh_btn"):
             clear_analytics_caches()
             st.rerun()
-
-    render_mode_banner(state)
 
     if not state.is_ready or state.analytics_manager is None:
         st.info(
@@ -472,16 +476,19 @@ def render_page() -> None:
     scope_id = state.generation
 
     _render_kpi_section(analytics_mgr, mode_key, scope_id)
-    st.divider()
-    _render_yoy_section(analytics_mgr, emp_mgr, mode_key, scope_id)
-    st.divider()
-    _render_top_performers_section(analytics_mgr, emp_mgr, mode_key, scope_id)
-    st.divider()
-    _render_attrition_section(analytics_mgr, mode_key, scope_id)
-    st.divider()
-    _render_bottlenecks_section(analytics_mgr, mode_key, scope_id)
-    st.divider()
-    _render_scd2_section(analytics_mgr, mode_key, scope_id, state.use_mock)
+    if has_access(state, "analytics.full"):
+        st.divider()
+        _render_yoy_section(analytics_mgr, emp_mgr, mode_key, scope_id)
+        st.divider()
+        _render_top_performers_section(analytics_mgr, emp_mgr, mode_key, scope_id)
+        st.divider()
+        _render_attrition_section(analytics_mgr, mode_key, scope_id)
+    if has_access(state, "analytics.project"):
+        st.divider()
+        _render_bottlenecks_section(analytics_mgr, mode_key, scope_id)
+    if has_access(state, "analytics.scd"):
+        st.divider()
+        _render_scd2_section(analytics_mgr, mode_key, scope_id, state.use_mock)
 
 
 render_page()

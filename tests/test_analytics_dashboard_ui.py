@@ -14,6 +14,7 @@ from app import shell
 from src.config import ConfigurationError, load_config
 from src.db_manager import DatabaseConnection
 from src.mocks.mock_managers import MockAnalyticsManager, MockEmployeeManager
+from auth_support import TEST_ADMIN_USER, bind_test_user, login_demo
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 APP_ENTRY = str(ROOT_DIR / "app" / "streamlit_app.py")
@@ -46,6 +47,7 @@ def test_analytics_dashboard_mock_mode_sections_and_scd2_lookup(monkeypatch: pyt
 
     at = AppTest.from_file(APP_ENTRY, default_timeout=25)
     at.run()
+    login_demo(at)
     at.switch_page("pages/4_Analytics_Dashboard.py").run()
 
     assert not at.exception
@@ -102,7 +104,7 @@ def test_analytics_dashboard_large_tied_rank_pagination_and_cache_refresh(
         ]
     )
 
-    mock_ana = MagicMock(wraps=MockAnalyticsManager())
+    mock_ana = MagicMock(wraps=MockAnalyticsManager(current_user=TEST_ADMIN_USER))
     mock_ana.top_performers_summary.return_value = {"total_rows": 120, "rank_counts": {1: 120}}
     mock_ana.top_performers_by_department.side_effect = (
         lambda top_n=3, department=None, limit=None, offset=0: (
@@ -112,7 +114,9 @@ def test_analytics_dashboard_large_tied_rank_pagination_and_cache_refresh(
         )
     )
 
-    mock_emp = MockEmployeeManager()
+    mock_emp = MockEmployeeManager(current_user=TEST_ADMIN_USER)
+    auth_mgr = MagicMock()
+    auth_mgr.get_authenticated_user.return_value = TEST_ADMIN_USER
     cached_state = shell.AppShellState(
         use_mock=False,
         mode_label="Real MySQL Database Mode",
@@ -122,6 +126,8 @@ def test_analytics_dashboard_large_tied_rank_pagination_and_cache_refresh(
         project_manager=MagicMock(),
         review_manager=MagicMock(),
         analytics_manager=mock_ana,
+        auth_manager=auth_mgr,
+        authenticated_user=TEST_ADMIN_USER,
         config_summary={
             "host": "localhost",
             "port": 3306,
@@ -219,6 +225,7 @@ def test_analytics_dashboard_handles_empty_and_null_results_gracefully(
         project_manager=MagicMock(),
         review_manager=MagicMock(),
         analytics_manager=empty_ana,
+        authenticated_user=TEST_ADMIN_USER,
     )
 
     monkeypatch.setattr(shell, "should_use_mock", lambda: True)
@@ -251,6 +258,7 @@ def test_live_analytics_dashboard_renders_100k_dwh_with_bounded_pagination(
     at = AppTest.from_file(APP_ENTRY, default_timeout=45)
     try:
         at.run()
+        bind_test_user(at)
         at.switch_page("pages/4_Analytics_Dashboard.py").run()
         assert not at.exception
         assert not at.error

@@ -21,10 +21,11 @@ An end-to-end **Object-Oriented Python**, **MySQL 8.0 Data Warehouse** (3-schema
 13. [Setup & Installation](#13-setup--installation)
 14. [Running the Pipeline & Application](#14-running-the-pipeline--application)
 15. [Mock / Demo Mode (`USE_MOCK=1`)](#15-mock--demo-mode-use_mock1)
-16. [Running Tests](#16-running-tests)
-17. [Known Limitations & Architectural Decisions](#17-known-limitations--architectural-decisions)
-18. [Deployment Status & Future Work](#18-deployment-status--future-work)
-19. [Credits & Dataset Attribution](#19-credits--dataset-attribution)
+16. [Authentication & Role-Based Access](#16-authentication--role-based-access)
+17. [Running Tests](#17-running-tests)
+18. [Known Limitations & Architectural Decisions](#18-known-limitations--architectural-decisions)
+19. [Deployment Status & Future Work](#19-deployment-status--future-work)
+20. [Credits & Dataset Attribution](#20-credits--dataset-attribution)
 
 ---
 
@@ -47,7 +48,8 @@ Operational HR systems optimize for fast day-to-day updates (overwriting a salar
 - **Stored-Procedure ETL & SCD2:** Set-based MySQL 8.0 procedures (`sp_load_dim_department`, `sp_load_dim_project`, `sp_scd2_dim_employee_single`, `sp_scd2_dim_employee`, `sp_load_fact_reviews`, `sp_run_full_etl`).
 - **Analytical SQL Views:** CTEs, `DENSE_RANK()`, `ROW_NUMBER()`, `LAG()`, conditional aggregation, and `NULLIF(..., 0)` safe ratios across 6 analytical views.
 - **Strict OOP Backend:** Thread-safe `DatabaseConnection` Singleton, `BaseManager` delegation (avoiding Singleton-subclass state collision), `Employee`/`Project`/`Review` dataclasses, `get_managers()` Factory, and in-memory `Mock*Manager` counterparts.
-- **5-Page Streamlit App + Plotly Visualizations:** Home / Overview, Employee Management, Project Management, Performance Reviews, and a `@st.cache_data(ttl=300)` Analytics Dashboard with DB-side `LIMIT`/`OFFSET` pagination for 97K+ tied top performers.
+- **Authenticated Streamlit App + RBAC:** Login, role-filtered navigation, backend permission checks, Admin account management, and four role profiles across operational and analytics pages.
+- **Streamlit App + Plotly Visualizations:** Home / Overview, Employee Management, Project Management, Performance Reviews, Analytics Dashboard, and Admin user management; dashboard uses DB-side `LIMIT`/`OFFSET` pagination for 97K+ tied top performers.
 
 ---
 
@@ -68,7 +70,7 @@ flowchart LR
     DWH -->|"Views (sql/08_analytics_queries.sql)"| DAL["Python OOP DAL<br/>DatabaseConnection Singleton +<br/>Managers + Factory"]
     OLTP <-->|"CRUD & Transfers"| DAL
     MOCK["_DemoStore + Mock*Managers<br/>(USE_MOCK=1)"] -.->|"Demo Mode"| UI
-    DAL --> UI["Streamlit Multipage App<br/>(app/streamlit_app.py + 5 pages)"]
+    DAL --> UI["Streamlit Multipage App<br/>(app/streamlit_app.py + 6 pages)"]
 ```
 
 ---
@@ -83,7 +85,7 @@ flowchart LR
 | **Data & Synthesis** | `pandas>=2.2.0,<3.0.0`, `numpy>=2.0.0,<3.0.0`, `Faker>=24.0.0` | Data synthesis, normalization, DataFrame returns |
 | **Frontend & Charts** | `streamlit>=1.35.0` (`1.65.0` verified), `plotly>=5.20.0`, `altair>=5.0.0` | Multipage web app and interactive Plotly visualizations |
 | **Config & Secrets** | `python-dotenv>=1.0.0`, Streamlit `st.secrets` | Environment and deployment configuration |
-| **Testing** | `pytest>=8.0.0`, `streamlit.testing.v1.AppTest` | Unit, SQL/live DB integration, and Streamlit UI tests (`83` tests) |
+| **Testing** | `pytest>=8.0.0`, `streamlit.testing.v1.AppTest` | Unit, SQL/live DB integration, and Streamlit UI tests |
 
 ---
 
@@ -106,7 +108,8 @@ Mini_Project/
 │       ├── 1_Employee_Management.py     # Directory, onboarding, updates, dept transfer + SCD2
 │       ├── 2_Project_Management.py      # Project CRUD, assignment rules, >100% allocation warnings
 │       ├── 3_Performance_Reviews.py     # Paginated review directory, submission, detail/update
-│       └── 4_Analytics_Dashboard.py     # Plotly dashboard, DENSE_RANK pagination, SCD2 explorer
+│       ├── 4_Analytics_Dashboard.py     # Plotly dashboard, DENSE_RANK pagination, SCD2 explorer
+│       └── 5_User_Admin.py              # Admin-only user and role management
 ├── data/
 │   ├── raw/
 │   │   ├── SOURCE.md                    # Dataset URL, SHA-256 checksum, validation notes
@@ -142,7 +145,7 @@ Mini_Project/
 ├── synthesizer/
 │   ├── synthesize.py                    # 1,470 -> 100,000+ employee & SCD2 history generator
 │   └── load_staging.py                  # Transactional batched MySQL staging loader
-└── tests/                               # 15 pytest modules (83 tests total)
+└── tests/                               # Pytest modules, including authentication and RBAC tests
 ```
 
 ---
@@ -316,17 +319,44 @@ streamlit run app/streamlit_app.py
 
 ## 15. Mock / Demo Mode (`USE_MOCK=1`)
 
-To evaluate the full 5-page UI without installing or connecting to MySQL:
+To evaluate the application without installing or connecting to MySQL:
 ```powershell
 $env:USE_MOCK="1"
 streamlit run app/streamlit_app.py
 ```
 - The sidebar displays `[DEMO] Mock Mode` and all pages show a `[DEMO]` warning banner stating that changes stay in the in-memory `_DemoStore` for the current session and are **not persisted to MySQL**.
+- The login screen offers a clearly marked demo role selector for Admin, HR, Project Manager, or Analyst. These are demo identities, not production accounts.
 - Clicking **Reset Demo Session** in the sidebar restores initial fixture records cleanly.
 
 ---
 
-## 16. Running Tests
+## 16. Authentication & Role-Based Access
+
+Real mode (`USE_MOCK=0`) requires the RBAC tables in `employee_oltp`. Apply the existing OLTP schema first, then run `sql/10_ddl_rbac.sql` with a MySQL account allowed to create the tables. The migration is idempotent and seeds only role definitions; it does not create a default user or password.
+
+Create the first Admin interactively after applying the migration:
+```powershell
+python -m src.bootstrap_admin
+```
+The command prompts for a username and password without echoing the password. Passwords must be at least 12 characters and are stored as salted PBKDF2-HMAC-SHA256 hashes. Do not put an Admin password in source control, `.env.example`, or deployment configuration. Additional accounts and role changes are managed from the Admin-only **User & Role Management** page.
+
+| Role | Home | Employees | Projects | Reviews | Analytics | User management |
+|---|---|---|---|---|---|---|
+| Admin | View | Full access | Full access | Full access | Full access | Full access |
+| HR | View | Full access | Read-only | Read-only | Full access | No access |
+| Project Manager | View | Directory only | Full access | View and submit | KPI/project sections | No access |
+| Analyst | View | No access | No access | No access | Read-only | No access |
+
+Navigation visibility and page guards are backed by permission checks in the managers. Directly invoking a protected manager operation without the appropriate authenticated principal is denied. Real mode fails closed when the migration is absent; the app does not silently switch to demo mode or run DDL at startup.
+
+### Railway deployment
+
+- Set `USE_MOCK=0` and provide `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME_STAGING`, `DB_NAME_OLTP`, and `DB_NAME_DWH` as Railway variables (or configure the equivalent Streamlit secrets).
+- Use a MySQL application account with the required runtime access. Apply the schema and RBAC migration as a deliberate deployment step using an account with DDL permissions; do not grant the web process broader privileges just to make startup migrations succeed.
+- Run `python -m src.bootstrap_admin` once against the Railway database from a trusted environment with the deployment's database settings. Do not enable public access until the migration and first Admin account are ready.
+- If auth setup is incomplete or the database is unavailable, real mode displays a setup/connection error rather than exposing unauthenticated pages.
+
+## 17. Running Tests
 
 ```powershell
 # Run full suite (unit tests, SQL/live MySQL verification, Streamlit AppTest, E2E QA)
@@ -335,11 +365,11 @@ pytest -v
 # Run UI & integration tests only (mock + isolated live checks)
 pytest -v tests/test_streamlit_shell.py tests/test_employee_management_ui.py tests/test_project_management_ui.py tests/test_performance_reviews_ui.py tests/test_analytics_dashboard_ui.py tests/test_e2e_integration.py
 ```
-**Latest Verified Result (`pytest -v`):** **`83 passed`** (`0 failed`, `0 skipped`, `7` `mysql-connector-python` `DeprecationWarning` messages on `cursor.stored_results()`). Live MySQL tests automatically skip when `.env` is absent.
+Live MySQL tests require a configured database and any repository-provided source datasets; tests that need unavailable local fixtures may be skipped or fail with a setup-specific message.
 
 ---
 
-## 17. Known Limitations & Architectural Decisions
+## 18. Known Limitations & Architectural Decisions
 
 - **Immediate vs. Batch ETL Synchronization:** `EmployeeManager.add_employee(..., sync_dwh=True)`, `update_employee()`, and `update_employee_department()` immediately invoke `sp_scd2_dim_employee_single` for `Dim_Employee`. However, `ProjectManager` and `ReviewManager` write only to `employee_oltp`; new OLTP `Projects` and `Reviews` require running `sp_load_dim_project()`, `sp_load_fact_reviews()`, or `sp_run_full_etl()` to appear in `employee_dwh` views.
 - **OLTP-First Commit on Department Change:** MySQL stored procedures cannot join a Python outer transaction because `sp_scd2_dim_employee_single` executes `START TRANSACTION`/`COMMIT`. If OLTP commits and DWH sync fails, `DepartmentChangeResult` / `SCD2SyncError` explicitly surfaces the split outcome.
@@ -349,14 +379,14 @@ pytest -v tests/test_streamlit_shell.py tests/test_employee_management_ui.py tes
 
 ---
 
-## 18. Deployment Status & Future Work
+## 19. Deployment Status & Future Work
 
 - **Current Status:** Verified locally against **MySQL Server 8.0.46** and **Streamlit 1.65.0** (plus `[DEMO]` mock mode). Cloud MySQL provisioning and Streamlit Community Cloud deployment are **not yet executed**.
 - **Planned Next Steps:** Provision a managed Cloud MySQL 8.0 instance with TLS (`DB_SSL_CA`), execute schema/ETL scripts (`01`–`09`) remotely, configure `.streamlit/secrets.toml` in Streamlit Community Cloud, and schedule automated ETL refreshes for newly entered OLTP reviews and projects.
 
 ---
 
-## 19. Credits & Dataset Attribution
+## 20. Credits & Dataset Attribution
 
 - **Original Dataset:** *IBM HR Analytics Employee Attrition & Performance* (`WA_Fn-UseC_-HR-Employee-Attrition.csv`, 1,470 records, 35 columns — see [`data/raw/SOURCE.md`](data/raw/SOURCE.md)).
 - **Synthetic Names & Scaling:** Deterministic augmentation generated with `Faker`, `numpy`, and `pandas` in [`synthesizer/synthesize.py`](synthesizer/synthesize.py).

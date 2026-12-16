@@ -13,6 +13,7 @@ from app import shell
 from src.config import ConfigurationError, DatabaseConfig, load_config
 from src.db_manager import DatabaseConnection
 from src.entities.employee import Employee
+from auth_support import TEST_ADMIN_USER, bind_test_user, login_demo
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 APP_ENTRY = str(ROOT_DIR / "app" / "streamlit_app.py")
@@ -25,7 +26,7 @@ def test_project_manager_search_and_employee_assignment_filter_sql() -> None:
     )
     from src.managers.project_manager import ProjectManager
 
-    mgr = ProjectManager()
+    mgr = ProjectManager(current_user=TEST_ADMIN_USER)
     with patch.object(db, "execute_query", return_value=[]) as mock_q:
         mgr.list_projects(department_id=2, status="Active", limit=25, offset=0, search="Bio")
         sql_proj = mock_q.call_args.args[0]
@@ -47,6 +48,7 @@ def test_project_ui_directory_create_and_update_mock(monkeypatch: pytest.MonkeyP
     monkeypatch.setattr(shell, "should_use_mock", lambda: True)
     at = AppTest.from_file(APP_ENTRY, default_timeout=20)
     at.run()
+    login_demo(at)
     at.switch_page("pages/2_Project_Management.py").run()
 
     assert not at.exception
@@ -89,6 +91,7 @@ def test_project_ui_assignment_warning_validation_and_directory_mock(monkeypatch
     monkeypatch.setattr(shell, "should_use_mock", lambda: True)
     at = AppTest.from_file(APP_ENTRY, default_timeout=20)
     at.run()
+    login_demo(at)
     at.switch_page("pages/2_Project_Management.py").run()
 
     # Employee 9001 initially has 75% allocation on Project 901 (BioSensor Analytics)
@@ -150,6 +153,7 @@ def test_live_project_ui_and_isolated_cleanup(monkeypatch: pytest.MonkeyPatch) -
     proj_mgr = None
     try:
         at.run()
+        bind_test_user(at)
         at.switch_page("pages/2_Project_Management.py").run()
         assert not at.exception
         assert not at.error

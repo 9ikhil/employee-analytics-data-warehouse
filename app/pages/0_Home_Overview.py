@@ -14,11 +14,14 @@ if str(ROOT_DIR) not in sys.path:
 from app.shell import (  # noqa: E402
     APP_SUBTITLE,
     APP_TITLE,
+    require_page_access,
     initialize_app_state,
     render_mode_banner,
 )
 
 state = initialize_app_state()
+if not require_page_access(state, "home.view", "Home / Overview"):
+    st.stop()
 
 st.title(f"🏢 {APP_TITLE}")
 st.markdown(APP_SUBTITLE)

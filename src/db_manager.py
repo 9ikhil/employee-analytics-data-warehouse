@@ -24,6 +24,10 @@ logger = logging.getLogger(__name__)
 class DatabaseError(RuntimeError):
     """Raised when a MySQL connection or query fails without exposing secrets."""
 
+    def __init__(self, message: str, *, error_code: int | None = None) -> None:
+        super().__init__(message)
+        self.error_code = error_code
+
 
 class DatabaseConnection:
     """Singleton manager for MySQL connections across staging, OLTP, and DWH."""
@@ -112,7 +116,8 @@ class DatabaseConnection:
                 getattr(exc, "errno", "unknown"),
             )
             raise DatabaseError(
-                f"Unable to connect to MySQL at {cfg.host}:{cfg.port} (schema='{db_name}'): {exc.msg}"
+                f"Unable to connect to MySQL at {cfg.host}:{cfg.port} (schema='{db_name}'): {exc.msg}",
+                error_code=getattr(exc, "errno", None),
             ) from exc
 
     def get_connection(self, schema: str = "oltp") -> Any:
@@ -166,7 +171,10 @@ class DatabaseConnection:
             except Exception:
                 pass
             logger.error("Transaction failed on schema '%s': %s", schema, exc.msg)
-            raise DatabaseError(f"Transaction failed on schema '{schema}': {exc.msg}") from exc
+            raise DatabaseError(
+                f"Transaction failed on schema '{schema}': {exc.msg}",
+                error_code=getattr(exc, "errno", None),
+            ) from exc
         except Exception:
             try:
                 conn.rollback()
@@ -191,7 +199,10 @@ class DatabaseConnection:
                 return list(cursor.fetchall())
             except MySQLError as exc:
                 logger.error("Query execution failed on schema '%s': %s", schema, exc.msg)
-                raise DatabaseError(f"Query failed on schema '{schema}': {exc.msg}") from exc
+                raise DatabaseError(
+                    f"Query failed on schema '{schema}': {exc.msg}",
+                    error_code=getattr(exc, "errno", None),
+                ) from exc
             finally:
                 # End any implicit REPEATABLE READ snapshot opened by this SELECT so
                 # subsequent reads on the same thread see commits made by other threads.
@@ -222,7 +233,10 @@ class DatabaseConnection:
             except Exception:
                 pass
             logger.error("Write execution failed on schema '%s': %s", schema, exc.msg)
-            raise DatabaseError(f"Write operation failed on schema '{schema}': {exc.msg}") from exc
+            raise DatabaseError(
+                f"Write operation failed on schema '{schema}': {exc.msg}",
+                error_code=getattr(exc, "errno", None),
+            ) from exc
         finally:
             cursor.close()
 
@@ -250,7 +264,8 @@ class DatabaseConnection:
                 pass
             logger.error("Stored procedure '%s' failed on schema '%s': %s", name, schema, exc.msg)
             raise DatabaseError(
-                f"Stored procedure '{name}' failed on schema '{schema}': {exc.msg}"
+                f"Stored procedure '{name}' failed on schema '{schema}': {exc.msg}",
+                error_code=getattr(exc, "errno", None),
             ) from exc
         finally:
             cursor.close()

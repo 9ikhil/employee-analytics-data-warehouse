@@ -11,6 +11,7 @@ import pandas as pd
 from src.entities._helpers import coerce_date, validate_review_dates
 from src.entities.review import Review
 from src.managers.base_manager import BaseManager
+from src.permissions import requires_permission
 
 logger = logging.getLogger(__name__)
 
@@ -30,6 +31,7 @@ _UPDATABLE_REVIEW_FIELDS: frozenset[str] = frozenset(
 class ReviewManager(BaseManager):
     """Data access manager for employee_oltp.Reviews."""
 
+    @requires_permission("reviews.submit")
     def submit_review(self, r: Review) -> int:
         """Validate ratings and dates against employee hire_date & Dim_Date, then insert."""
         r.validate()
@@ -61,6 +63,7 @@ class ReviewManager(BaseManager):
         logger.info("Submitted review_id=%d for employee_id=%d", review_id, r.employee_id)
         return review_id
 
+    @requires_permission("reviews.read")
     def get_review(self, review_id: int) -> dict[str, Any] | None:
         """Fetch a single performance review by review_id."""
         sql = """
@@ -77,6 +80,7 @@ class ReviewManager(BaseManager):
         """
         return self.fetch_one(sql, (int(review_id),), schema="oltp")
 
+    @requires_permission("reviews.read")
     def list_reviews(
         self,
         employee_id: int | None = None,
@@ -139,6 +143,7 @@ class ReviewManager(BaseManager):
         params.extend([int(limit), int(offset)])
         return self.fetch_df(sql, tuple(params), schema="oltp", columns=cols)
 
+    @requires_permission("reviews.write")
     def update_review(self, review_id: int, **fields: Any) -> bool:
         """Update permitted review attributes after full Review validation."""
         if not fields:

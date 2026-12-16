@@ -17,7 +17,9 @@ if str(ROOT_DIR) not in sys.path:
 
 from app.shell import (  # noqa: E402
     initialize_app_state,
+    has_access,
     inject_shell_styles,
+    require_page_access,
     render_mode_banner,
     sanitize_error_message,
 )
@@ -587,6 +589,9 @@ def render_page() -> None:
     st.caption("Onboard employees, search the directory, update profiles, and manage SCD Type 2 department transfers.")
     render_mode_banner(state)
 
+    if not require_page_access(state, "employees.directory.read", "Employee Management"):
+        return
+
     if not state.is_ready or state.employee_manager is None:
         st.info(
             "Employee workflows require initialized managers. Resolve the configuration/connection issue "
@@ -601,23 +606,22 @@ def render_page() -> None:
         st.error(f"Unable to load departments: {sanitize_error_message(exc)}")
         departments = []
 
-    tab_dir, tab_onboard, tab_update, tab_dept = st.tabs(
-        [
-            "Directory & Search",
-            "Onboard Employee",
-            "Update Employee",
-            "Department & SCD2 History",
-        ]
-    )
-
-    with tab_dir:
-        _render_directory_tab(emp_mgr, departments, state.use_mock)
-    with tab_onboard:
-        _render_onboarding_tab(emp_mgr, departments, state.use_mock)
-    with tab_update:
-        _render_update_tab(emp_mgr, state.use_mock)
-    with tab_dept:
-        _render_department_and_scd2_tab(emp_mgr, departments, state.use_mock)
+    tab_specs = [
+        ("Directory & Search", "employees.directory.read", lambda: _render_directory_tab(
+            emp_mgr, departments, state.use_mock
+        )),
+        ("Onboard Employee", "employees.write", lambda: _render_onboarding_tab(
+            emp_mgr, departments, state.use_mock
+        )),
+        ("Update Employee", "employees.write", lambda: _render_update_tab(emp_mgr, state.use_mock)),
+        ("Department & SCD2 History", "employees.write", lambda: _render_department_and_scd2_tab(
+            emp_mgr, departments, state.use_mock
+        )),
+    ]
+    visible_tabs = [spec for spec in tab_specs if has_access(state, spec[1])]
+    for tab, (_, _, renderer) in zip(st.tabs([spec[0] for spec in visible_tabs]), visible_tabs):
+        with tab:
+            renderer()
 
 
 render_page()

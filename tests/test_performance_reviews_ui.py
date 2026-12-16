@@ -16,6 +16,7 @@ from src.entities.employee import Employee
 from src.entities.review import Review
 from src.factory import get_managers
 from src.managers.review_manager import ReviewManager
+from auth_support import TEST_ADMIN_USER, bind_test_user, login_demo
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 APP_ENTRY = str(ROOT_DIR / "app" / "streamlit_app.py")
@@ -26,7 +27,7 @@ def test_review_manager_date_filter_sql_and_mock_project_validation() -> None:
     db = DatabaseConnection.get_instance(
         DatabaseConfig(host="localhost", port=3306, user="u", password="p", use_mock=False)
     )
-    mgr = ReviewManager()
+    mgr = ReviewManager(current_user=TEST_ADMIN_USER)
     with patch.object(db, "execute_query", return_value=[]) as mock_q:
         mgr.list_reviews(
             employee_id=35,
@@ -60,7 +61,7 @@ def test_review_manager_date_filter_sql_and_mock_project_validation() -> None:
             Review(*bad_args)
 
     # MockReviewManager validates optional project_id existence consistently
-    _, _, mock_rev_mgr, _ = get_managers(use_mock=True)
+    _, _, mock_rev_mgr, _, _ = get_managers(use_mock=True, current_user=TEST_ADMIN_USER)
     with pytest.raises(ValueError, match="nonexistent project_id"):
         mock_rev_mgr.submit_review(Review(9001, "2024-06-01", 4, 3, 3, 3, project_id=999999))
     with pytest.raises(ValueError, match="nonexistent project_id"):
@@ -71,6 +72,7 @@ def test_review_ui_directory_pagination_and_filters_mock(monkeypatch: pytest.Mon
     monkeypatch.setattr(shell, "should_use_mock", lambda: True)
     at = AppTest.from_file(APP_ENTRY, default_timeout=20)
     at.run()
+    login_demo(at)
     at.switch_page("pages/3_Performance_Reviews.py").run()
 
     assert not at.exception
@@ -103,6 +105,7 @@ def test_review_ui_submission_validation_and_updates_mock(monkeypatch: pytest.Mo
     monkeypatch.setattr(shell, "should_use_mock", lambda: True)
     at = AppTest.from_file(APP_ENTRY, default_timeout=20)
     at.run()
+    login_demo(at)
     at.switch_page("pages/3_Performance_Reviews.py").run()
 
     # Employee search helper inside Submit Review expander
@@ -186,6 +189,7 @@ def test_live_review_ui_and_isolated_cleanup(monkeypatch: pytest.MonkeyPatch) ->
     rev_mgr = None
     try:
         at.run()
+        bind_test_user(at)
         at.switch_page("pages/3_Performance_Reviews.py").run()
         assert not at.exception
         assert not at.error

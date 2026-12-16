@@ -14,6 +14,7 @@ from src.entities._helpers import (
 )
 from src.entities.project import VALID_PROJECT_STATUSES, Project
 from src.managers.base_manager import BaseManager
+from src.permissions import requires_permission
 
 logger = logging.getLogger(__name__)
 
@@ -25,6 +26,7 @@ _UPDATABLE_PROJECT_FIELDS: frozenset[str] = frozenset(
 class ProjectManager(BaseManager):
     """Data access manager for employee_oltp.Projects and Assignments."""
 
+    @requires_permission("projects.write")
     def create_project(self, p: Project) -> int:
         """Validate and insert a new project into OLTP, returning project_id."""
         p.validate()
@@ -45,6 +47,7 @@ class ProjectManager(BaseManager):
         """
         return self.execute_write(sql, params, schema="oltp")
 
+    @requires_permission("projects.read")
     def get_project(self, project_id: int) -> dict[str, Any] | None:
         """Fetch a single project by ID joined with department_name."""
         sql = """
@@ -57,6 +60,7 @@ class ProjectManager(BaseManager):
         """
         return self.fetch_one(sql, (int(project_id),), schema="oltp")
 
+    @requires_permission("projects.read")
     def list_projects(
         self,
         department_id: int | None = None,
@@ -116,6 +120,7 @@ class ProjectManager(BaseManager):
         params.extend([int(limit), int(offset)])
         return self.fetch_df(sql, tuple(params), schema="oltp", columns=cols)
 
+    @requires_permission("projects.write")
     def update_project(self, project_id: int, **fields: Any) -> bool:
         """Update permitted project attributes after constraint validation."""
         if not fields:
@@ -149,6 +154,7 @@ class ProjectManager(BaseManager):
         )
         return self.last_rowcount > 0
 
+    @requires_permission("projects.write")
     def assign_employee(
         self,
         employee_id: int,
@@ -218,6 +224,7 @@ class ProjectManager(BaseManager):
             )
             return int(cur.lastrowid or 0)
 
+    @requires_permission("projects.read")
     def get_project_assignments(
         self,
         project_id: int | None = None,

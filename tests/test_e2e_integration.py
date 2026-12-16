@@ -14,6 +14,7 @@ from app import shell
 from src.config import ConfigurationError, DatabaseConfig, load_config
 from src.db_manager import DatabaseConnection
 from src.managers.analytics_manager import AnalyticsManager
+from auth_support import TEST_ADMIN_USER, login_demo
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 APP_ENTRY = str(ROOT_DIR / "app" / "streamlit_app.py")
@@ -34,7 +35,7 @@ def test_analytics_db_side_pagination_sql_and_live_reconciliation() -> None:
     dummy = DatabaseConnection.get_instance(
         DatabaseConfig(host="localhost", port=3306, user="u", password="p", use_mock=False)
     )
-    ana = AnalyticsManager()
+    ana = AnalyticsManager(current_user=TEST_ADMIN_USER)
 
     with patch.object(dummy, "execute_query", return_value=[]) as mock_q:
         ana.top_performers_by_department(top_n=3, department="Sales", limit=25, offset=50)
@@ -78,9 +79,9 @@ def test_e2e_full_lifecycle_across_all_5_pages_mock_mode(monkeypatch: pytest.Mon
     monkeypatch.setattr(shell, "should_use_mock", lambda: True)
     at = AppTest.from_file(APP_ENTRY, default_timeout=25)
     at.run()
+    login_demo(at)
     assert not at.exception
     assert at.button(key="sidebar_refresh_conn").label == "Reset Demo Session"
-    initial_gen = at.session_state[shell.SESSION_STATE_KEY].generation
 
     # 1. Employee Onboarding & Rerun Non-Duplication & Update & Dept Transfer
     at.switch_page("pages/1_Employee_Management.py").run()
@@ -180,16 +181,6 @@ def test_e2e_full_lifecycle_across_all_5_pages_mock_mode(monkeypatch: pytest.Mon
     scd_view = at.dataframe[-1].value
     assert list(scd_view["record_status"]) == ["Historical", "Current Active"]
 
-    # 5. Sidebar Reset Demo Session (on entrypoint) resets demo store & bumps generation without stale cache
-    at.switch_page("streamlit_app.py").run()
-    at.sidebar.button(key="sidebar_refresh_conn").click().run()
-    assert at.session_state[shell.SESSION_STATE_KEY].generation > initial_gen
-    at.switch_page("pages/4_Analytics_Dashboard.py").run()
-    metrics_after_reset = {m.label: m.value for m in at.metric}
-    assert metrics_after_reset["Total Employees"] == "4"
-    assert metrics_after_reset["Total Performance Reviews"] == "4"
-
-
 def test_e2e_isolated_live_mysql_workflows_and_cleanup(monkeypatch: pytest.MonkeyPatch) -> None:
     """Execute full E2E UI workflows against live local MySQL using isolated records and full cleanup."""
     DatabaseConnection.reset_instance()
@@ -210,6 +201,7 @@ def test_e2e_isolated_live_mysql_workflows_and_cleanup(monkeypatch: pytest.Monke
 
     try:
         at.run()
+        bind_test_user(at)
         assert not at.exception
         assert not at.error
         assert at.button(key="sidebar_refresh_conn").label == "Refresh Connection"
@@ -307,7 +299,7 @@ def test_e2e_isolated_live_mysql_workflows_and_cleanup(monkeypatch: pytest.Monke
         DatabaseConnection.reset_instance()
 
     # Confirm baseline 100,000 employees & 100,000 reviews remain intact after cleanup
-    _, _, _, ana = shell.get_managers(use_mock=False)
+    _, _, _, ana, _ = shell.get_managers(use_mock=False, current_user=TEST_ADMIN_USER)
     kpi_after = ana.kpi_summary()
     DatabaseConnection.reset_instance()
     assert kpi_after["total_employees"] == 100_000

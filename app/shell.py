@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import itertools
 import os
+import re
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -22,7 +23,14 @@ if str(ROOT_DIR) not in sys.path:
 
 from src.config import ConfigurationError, load_config  # noqa: E402
 from src.db_manager import DatabaseConnection, DatabaseError  # noqa: E402
+from src.entities.user import AuthenticatedUser  # noqa: E402
 from src.factory import get_managers, should_use_mock  # noqa: E402
+from src.managers.auth_manager import ROLE_LABELS  # noqa: E402
+from src.permissions import (  # noqa: E402
+    AuthenticationError,
+    AuthenticationSetupError,
+    has_permission,
+)
 
 APP_TITLE = "Employee Analytics & Data Warehouse System"
 APP_SUBTITLE = (
@@ -45,6 +53,9 @@ class AppShellState:
     project_manager: Any = None
     review_manager: Any = None
     analytics_manager: Any = None
+    auth_manager: Any = None
+    authenticated_user: AuthenticatedUser | None = None
+    auth_setup_error: str | None = None
     config_summary: dict[str, Any] | None = None
     error_title: str | None = None
     error_detail: str | None = None
@@ -54,6 +65,20 @@ class AppShellState:
     def is_ready(self) -> bool:
         """Return True when managers are initialized and ready for UI use."""
         return self.initialized and (self.use_mock or self.connection_ok)
+
+    def bind_authenticated_user(self, user: AuthenticatedUser | None) -> None:
+        """Bind or clear the principal on each backend manager."""
+        self.authenticated_user = user
+        self.auth_setup_error = None
+        for manager in (
+            self.employee_manager,
+            self.project_manager,
+            self.review_manager,
+            self.analytics_manager,
+            self.auth_manager,
+        ):
+            if manager is not None:
+                manager.set_current_user(user)
 
 
 def sanitize_error_message(exc: BaseException, extra_secrets: Sequence[str] = ()) -> str:
@@ -66,6 +91,11 @@ def sanitize_error_message(exc: BaseException, extra_secrets: Sequence[str] = ()
     for secret in candidates:
         if secret and secret in msg:
             msg = msg.replace(secret, "***")
+    msg = re.sub(
+        r"pbkdf2_sha256\$\d+\$[A-Za-z0-9_-]+\$[A-Za-z0-9_-]+",
+        "***",
+        msg,
+    )
     return msg
 
 
@@ -92,7 +122,7 @@ def initialize_app_state(force_reload: bool = False) -> AppShellState:
 
     if use_mock:
         try:
-            emp_mgr, proj_mgr, rev_mgr, analytics_mgr = get_managers(use_mock=True)
+            emp_mgr, proj_mgr, rev_mgr, analytics_mgr, auth_mgr = get_managers(use_mock=True)
             state = AppShellState(
                 use_mock=True,
                 mode_label="[DEMO] Mock Mode",
@@ -102,6 +132,7 @@ def initialize_app_state(force_reload: bool = False) -> AppShellState:
                 project_manager=proj_mgr,
                 review_manager=rev_mgr,
                 analytics_manager=analytics_mgr,
+                auth_manager=auth_mgr,
             )
         except Exception as exc:
             state = AppShellState(
@@ -127,7 +158,7 @@ def initialize_app_state(force_reload: bool = False) -> AppShellState:
             "oltp_schema": cfg.oltp_schema,
             "dwh_schema": cfg.dwh_schema,
         }
-        emp_mgr, proj_mgr, rev_mgr, analytics_mgr = get_managers(use_mock=False)
+        emp_mgr, proj_mgr, rev_mgr, analytics_mgr, auth_mgr = get_managers(use_mock=False)
         DatabaseConnection.get_instance(config=cfg).get_connection("oltp")
         state = AppShellState(
             use_mock=False,
@@ -138,6 +169,7 @@ def initialize_app_state(force_reload: bool = False) -> AppShellState:
             project_manager=proj_mgr,
             review_manager=rev_mgr,
             analytics_manager=analytics_mgr,
+            auth_manager=auth_mgr,
             config_summary=config_summary,
         )
     except ConfigurationError as exc:
@@ -248,12 +280,128 @@ def render_sidebar_status(state: AppShellState) -> None:
             st.markdown('<span class="mode-badge-error">Database Unavailable</span>', unsafe_allow_html=True)
             st.caption(state.error_title or "Database initialization failed.")
 
+        if state.authenticated_user is not None:
+            user = state.authenticated_user
+            role_label = ROLE_LABELS.get(str(user.role), str(user.role).title())
+            st.markdown(f"**{user.username}** · `{role_label}`")
+            if user.is_demo:
+                st.caption("[DEMO] Role selection is for demonstration only.")
+            if st.button("Log out", use_container_width=True, key="sidebar_logout"):
+                state.bind_authenticated_user(None)
+                st.session_state.pop("login_password", None)
+                st.session_state.pop("login_username", None)
+                st.rerun()
+
         btn_label = "Reset Demo Session" if state.use_mock else "Refresh Connection"
         if st.button(btn_label, use_container_width=True, key="sidebar_refresh_conn"):
             if not state.use_mock:
                 DatabaseConnection.reset_instance()
-            initialize_app_state(force_reload=True)
+            new_state = initialize_app_state(force_reload=True)
+            new_state.generation = max(new_state.generation, state.generation + 1)
             st.rerun()
+
+
+def render_login_screen(state: AppShellState) -> None:
+    """Render a fail-closed login screen for real and demo modes."""
+    if not state.use_mock:
+        render_mode_banner(state)
+    st.title(f"Sign in to {APP_TITLE}")
+
+    if state.use_mock:
+        st.warning(
+            "**[DEMO] Mock Mode** — choose a demo role to explore the corresponding permissions. "
+            "Demo role selection is not production authentication.",
+            icon="🧪",
+        )
+        if state.auth_manager is None:
+            st.error("Demo authentication is unavailable.")
+            return
+        accounts = state.auth_manager.available_demo_roles()
+        if not accounts:
+            st.error("No active demo roles are available.")
+            return
+        role_to_account = {item["role"]: item["username"] for item in accounts}
+        selected_role = st.selectbox(
+            "Demo role",
+            options=list(role_to_account),
+            format_func=lambda role: ROLE_LABELS.get(role, role.title()),
+            key="demo_login_role",
+        )
+        if st.button("Enter demo", type="primary", key="demo_login_submit"):
+            try:
+                state.bind_authenticated_user(state.auth_manager.login_as_role(selected_role))
+                st.rerun()
+            except AuthenticationError as exc:
+                st.error(str(exc))
+        st.caption("Available demo users: " + ", ".join(role_to_account.values()))
+        return
+
+    if state.auth_manager is None:
+        st.error("Authentication is unavailable. Check the MySQL connection configuration.")
+        return
+
+    if state.auth_setup_error:
+        st.error(f"Session validation failed: {state.auth_setup_error}")
+
+    try:
+        state.auth_manager.check_schema()
+        has_users = state.auth_manager.has_users()
+    except AuthenticationSetupError as exc:
+        st.error(str(exc))
+        st.info(
+            "Apply `sql/10_ddl_rbac.sql` to `employee_oltp`, then run "
+            "`python -m src.bootstrap_admin` once to create the first Admin account."
+        )
+        return
+    except DatabaseError as exc:
+        st.error(f"Could not verify authentication setup: {sanitize_error_message(exc)}")
+        return
+
+    if not has_users:
+        st.warning("No application accounts exist yet.")
+        st.info("Create the first Admin with `python -m src.bootstrap_admin`.")
+        return
+
+    def _submit_login() -> None:
+        try:
+            user = state.auth_manager.authenticate(
+                st.session_state.get("login_username", ""),
+                st.session_state.get("login_password", ""),
+            )
+            state.bind_authenticated_user(user)
+            st.session_state.pop("login_password", None)
+            st.session_state.pop("login_username", None)
+            st.session_state.pop("login_error", None)
+        except AuthenticationError:
+            st.session_state["login_error"] = "Invalid username or password."
+        except (AuthenticationSetupError, DatabaseError) as exc:
+            st.session_state["login_error"] = sanitize_error_message(exc)
+
+    with st.form("login_form", clear_on_submit=False):
+        st.text_input("Username", key="login_username")
+        st.text_input("Password", type="password", key="login_password")
+        st.form_submit_button("Sign in", type="primary", on_click=_submit_login)
+
+    if st.session_state.get("login_error"):
+        st.error(st.session_state["login_error"])
+
+
+def has_access(state: AppShellState, permission: str) -> bool:
+    """Check a permission for the active session user."""
+    return has_permission(state.authenticated_user, permission)
+
+
+def require_page_access(state: AppShellState, permission: str, page_name: str) -> bool:
+    """Render an access-denied message and return False for unauthorized page execution."""
+    if not state.is_ready:
+        return False
+    if state.authenticated_user is None:
+        st.warning("Sign in to access this page.")
+        return False
+    if not has_permission(state.authenticated_user, permission):
+        st.error(f"Access denied: your role cannot access {page_name}.")
+        return False
+    return True
 
 
 def render_mode_banner(state: AppShellState) -> None:

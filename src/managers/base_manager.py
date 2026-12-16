@@ -9,6 +9,7 @@ from typing import Any, Sequence
 import pandas as pd
 
 from src.db_manager import DatabaseConnection
+from src.entities.user import AuthenticatedUser
 
 logger = logging.getLogger(__name__)
 
@@ -21,8 +22,13 @@ def _normalize_row(row: dict[str, Any]) -> dict[str, Any]:
 class BaseManager(DatabaseConnection):
     """Shared DAL base class providing query, DataFrame, write, and procedure helpers."""
 
-    def __init__(self) -> None:
+    def __init__(self, current_user: AuthenticatedUser | None = None) -> None:
         super().__init__()
+        self.current_user = current_user
+
+    def set_current_user(self, current_user: AuthenticatedUser | None) -> None:
+        """Bind the authenticated principal used by manager permission guards."""
+        self.current_user = current_user
 
     def fetch_all(
         self,
