@@ -105,11 +105,13 @@ def test_employee_ui_directory_search_and_empty_state_mock(monkeypatch: pytest.M
     assert not at.exception
     assert len(at.dataframe) >= 1
     assert len(at.dataframe[0].value) == 4  # 4 initial [DEMO] employees
+    assert "Employee ID" in at.dataframe[0].value.columns
+    assert all("_" not in column for column in at.dataframe[0].value.columns)
 
     # Search by name
     at.text_input(key="emp_dir_search").set_value("Carter").run()
     assert len(at.dataframe[0].value) == 1
-    assert int(at.dataframe[0].value.iloc[0]["employee_id"]) == 9001
+    assert int(at.dataframe[0].value.iloc[0]["Employee ID"]) == 9001
 
     # Search by non-existent term -> clear empty state
     at.text_input(key="emp_dir_search").set_value("NoSuchEmployee999").run()
@@ -144,7 +146,7 @@ def test_employee_ui_onboarding_and_validation_mock(monkeypatch: pytest.MonkeyPa
     at.text_input(key="onb_custom_id").set_value("")
     next(b for b in at.button if b.label == "Onboard Employee").click().run()
     assert not at.exception
-    assert any("Employee ID 9005" in str(s.value) and "not persisted to MySQL" in str(s.value) for s in at.success)
+    assert any("Employee 9005 added" in str(s.value) and "temporary" in str(s.value) for s in at.success)
 
     emp_mgr = at.session_state[shell.SESSION_STATE_KEY].employee_manager
     assert emp_mgr.get_employee(9005)["first_name"] == "[DEMO] Maya"
@@ -165,7 +167,7 @@ def test_employee_ui_update_and_department_scd2_mock(monkeypatch: pytest.MonkeyP
     at.number_input(key="upd_income_9001").set_value(9900.0)
     next(b for b in at.button if b.label == "Save Attribute Updates").click().run()
     assert not at.exception
-    assert any("Updated Employee ID 9001" in str(s.value) for s in at.success)
+    assert any("Employee 9001 updated" in str(s.value) for s in at.success)
 
     # Department transfer for Employee 9001 (dept 2 -> 3) and SCD2 timeline verification
     at.selectbox(key="scd_new_dept_9001").set_value(3)
@@ -174,7 +176,7 @@ def test_employee_ui_update_and_department_scd2_mock(monkeypatch: pytest.MonkeyP
     next(b for b in at.button if b.label == "Apply Department Change").click().run()
 
     assert not at.exception
-    assert any("In-memory SCD Type 2 timeline updated" in str(s.value) for s in at.success)
+    assert any("Career history updated" in str(s.value) for s in at.success)
 
     emp_mgr = at.session_state[shell.SESSION_STATE_KEY].employee_manager
     hist = emp_mgr.get_employee_scd_history(9001)
@@ -229,13 +231,8 @@ def test_employee_ui_reports_oltp_success_and_dwh_failure_separately(monkeypatch
     assert not at.exception
     success_msgs = [str(s.value) for s in at.success]
     error_msgs = [str(e.value) for e in at.error]
-    assert any("OLTP Update Succeeded (Committed)" in msg for msg in success_msgs)
-    assert any(
-        "DWH Synchronization Failed" in msg
-        and "remains committed" in msg
-        and "Simulated DWH procedure lock timeout" in msg
-        for msg in error_msgs
-    )
+    assert any("Employee 9001 updated" in msg for msg in success_msgs)
+    assert any("career history could not be updated" in msg for msg in error_msgs)
 
 
 # -----------------------------------------------------------------------------
@@ -293,8 +290,8 @@ def test_live_employee_ui_and_isolated_crud_cleanup(monkeypatch: pytest.MonkeyPa
         next(b for b in at.button if b.label == "Apply Department Change").click().run()
 
         assert not at.exception
-        assert any("OLTP Update Succeeded (Committed)" in str(s.value) for s in at.success)
-        assert any("DWH Synchronization Succeeded" in str(s.value) for s in at.success)
+        assert any("Employee" in str(s.value) and "updated" in str(s.value) for s in at.success)
+        assert any("Career history updated" in str(s.value) for s in at.success)
         assert len(emp_mgr.get_employee_scd_history(temp_id)) == 2
     finally:
         if emp_mgr is not None and temp_id is not None:

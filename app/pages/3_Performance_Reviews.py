@@ -21,6 +21,7 @@ from app.shell import (  # noqa: E402
     render_mode_banner,
     require_page_access,
     sanitize_error_message,
+    user_facing_column_name,
 )
 from src.db_manager import DatabaseError  # noqa: E402
 from src.entities._helpers import coerce_date  # noqa: E402
@@ -59,12 +60,9 @@ def _render_directory_tab(
     """Render paginated, filterable review directory."""
     st.subheader("Performance Review Directory")
     if use_mock:
-        st.caption("[DEMO] Displaying in-memory demonstration reviews only.")
+        st.caption("[DEMO] Showing sample performance reviews.")
     else:
-        st.caption(
-            "Paginated query against `employee_oltp.Reviews` ordered newest-first "
-            "(never fetches all 100k reviews into memory)."
-        )
+        st.caption("Recent reviews appear first. Use the filters to find a specific review.")
 
     f1, f2, f3 = st.columns([1.5, 2, 1])
     with f1:
@@ -147,7 +145,7 @@ def _render_directory_tab(
             st.session_state["rev_dir_page"] = max(1, page_num - 1)
             st.rerun()
     with nav_m:
-        st.caption(f"Page {page_num} | Showing up to {page_size} reviews starting at offset {offset}")
+        st.caption(f"Page {page_num} · Showing up to {page_size} reviews")
     with nav_r:
         if st.button("Next Page", disabled=len(df) < int(page_size), key="rev_dir_next"):
             st.session_state["rev_dir_page"] = page_num + 1
@@ -177,7 +175,11 @@ def _render_directory_tab(
         )
         if col in display_df.columns
     ]
-    st.dataframe(display_df[show_cols], use_container_width=True, hide_index=True)
+    st.dataframe(
+        display_df[show_cols].rename(columns=user_facing_column_name),
+        use_container_width=True,
+        hide_index=True,
+    )
 
 
 def _render_submit_tab(
@@ -190,12 +192,9 @@ def _render_submit_tab(
     """Render performance review submission form backed by Review and submit_review()."""
     st.subheader("Submit Performance Review")
     if use_mock:
-        st.caption("[DEMO] Reviews are stored in the in-memory demo store only (not persisted to MySQL).")
+        st.caption("[DEMO] Submitted reviews are temporary sample data.")
     else:
-        st.caption(
-            "Validates employee existence, hire date, Dim_Date bounds (2015-01-01 to 2035-12-31), "
-            "rating ranges, and optional project foreign key in `employee_oltp.Reviews`."
-        )
+        st.caption("Reviews are checked for valid dates and rating values before they are saved.")
 
     with st.expander("Optional: Search Employee by Name"):
         name_query = st.text_input(
@@ -249,7 +248,7 @@ def _render_submit_tab(
                 "Project Association (optional)",
                 options=proj_options,
                 index=0,
-                format_func=lambda pid: "No Project (NULL)" if pid == 0 else project_labels.get(pid, str(pid)),
+                format_func=lambda pid: "No Project" if pid == 0 else project_labels.get(pid, str(pid)),
                 key="sub_rev_proj",
             )
             review_date = st.date_input(
@@ -301,16 +300,16 @@ def _render_submit_tab(
             reviewer_comments=reviewer_comments,
         )
         new_id = rev_mgr.submit_review(review)
-        proj_note = "No Project (NULL)" if project_id is None else f"Project ID {project_id}"
+        proj_note = "No Project" if project_id is None else f"Project {project_id}"
         if use_mock:
             st.success(
                 f"[DEMO] Submitted Review ID {new_id} for Employee ID {int(employee_id)} "
-                f"({proj_note}) — in-memory only, not persisted to MySQL."
+                f"({proj_note}). Changes are temporary."
             )
         else:
             st.success(
                 f"Submitted Review ID {new_id} for Employee ID {int(employee_id)} "
-                f"({proj_note}) in `employee_oltp.Reviews`."
+                f"({proj_note}) successfully."
             )
     except (ValueError, TypeError, DatabaseError) as exc:
         st.error(f"Could not submit review: {sanitize_error_message(exc)}")
@@ -356,7 +355,7 @@ def _render_detail_and_update_tab(
     proj_display = (
         f"{rev.get('project_name') or 'Project'} (ID {rev['project_id']})"
         if rev.get("project_id") is not None
-        else "No Project (NULL)"
+        else "No Project"
     )
 
     m1, m2, m3, m4 = st.columns(4)
@@ -404,7 +403,7 @@ def _render_detail_and_update_tab(
                 "Project Association",
                 options=proj_options,
                 index=proj_options.index(current_proj_opt),
-                format_func=lambda pid: "No Project (NULL)" if pid == 0 else project_labels.get(pid, str(pid)),
+                format_func=lambda pid: "No Project" if pid == 0 else project_labels.get(pid, str(pid)),
                 key=f"upd_rev_proj_{active_id}",
             )
             new_review_date = st.date_input(
@@ -473,9 +472,9 @@ def _render_detail_and_update_tab(
         if not updated:
             st.info("No review changes were recorded.")
         elif use_mock:
-            st.success(f"[DEMO] Updated Review ID {active_id} in demonstration store (not persisted to MySQL).")
+            st.success(f"[DEMO] Review {active_id} updated. Changes are temporary.")
         else:
-            st.success(f"Updated Review ID {active_id} in `employee_oltp.Reviews`.")
+            st.success(f"Review {active_id} updated successfully.")
     except (ValueError, TypeError, DatabaseError) as exc:
         st.error(f"Could not update review: {sanitize_error_message(exc)}")
     except Exception as exc:
@@ -488,7 +487,7 @@ def render_page() -> None:
     state = initialize_app_state()
 
     st.title("⭐ Performance Reviews")
-    st.caption("Submit operational reviews, search review history with pagination, and inspect or update details.")
+    st.caption("Submit performance reviews, search review history, and inspect or update details.")
     render_mode_banner(state)
 
     if not require_page_access(state, "reviews.read", "Performance Reviews"):
@@ -501,8 +500,7 @@ def render_page() -> None:
         or state.project_manager is None
     ):
         st.info(
-            "Performance review workflows require initialized managers. Resolve the configuration/connection issue "
-            "or enable `USE_MOCK=1`, then click **Refresh Connection** in the sidebar."
+            "Performance reviews are temporarily unavailable. Please try again or contact an administrator."
         )
         return
 

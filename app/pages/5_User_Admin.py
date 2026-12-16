@@ -33,19 +33,24 @@ def _render_create_user(auth_manager: Any) -> None:
             options=list(ROLE_LABELS),
             format_func=lambda value: ROLE_LABELS[value],
         )
-        employee_id = st.number_input("Linked Employee ID (optional; use 0 for none)", min_value=0, step=1)
+        employee_id = st.number_input(
+            "Employee ID (optional)",
+            min_value=0,
+            step=1,
+            help="Leave as 0 if this account is not linked to an employee.",
+        )
         submitted = st.form_submit_button("Create account", type="primary")
 
     if not submitted:
         return
     try:
-        user_id = auth_manager.create_user(
+        auth_manager.create_user(
             username,
             password,
             role,
             employee_id=int(employee_id) or None,
         )
-        st.success(f"Created account `{username.strip().lower()}` (ID {user_id}).")
+        st.success(f"Account `{username.strip().lower()}` created.")
     except Exception as exc:
         st.error(f"Could not create account: {sanitize_error_message(exc)}")
 
@@ -108,7 +113,7 @@ def render_page() -> None:
     if not require_page_access(state, "users.manage", "User & Role Management"):
         return
     if state.auth_manager is None:
-        st.error("Authentication manager is unavailable.")
+        st.error("Account management is temporarily unavailable.")
         return
 
     try:
@@ -119,13 +124,12 @@ def render_page() -> None:
 
     display_rows = [
         {
-            "user_id": row["user_id"],
-            "username": row["username"],
-            "role": ROLE_LABELS.get(str(row["role_name"]), str(row["role_name"])),
-            "employee_id": row.get("employee_id"),
-            "is_active": bool(row["is_active"]),
-            "created_at": row.get("created_at"),
-            "last_login_at": row.get("last_login_at"),
+            "Username": row["username"],
+            "Role": ROLE_LABELS.get(str(row["role_name"]), str(row["role_name"])),
+            "Employee ID": row.get("employee_id"),
+            "Status": "Active" if bool(row["is_active"]) else "Inactive",
+            "Created": row.get("created_at"),
+            "Last Sign-in": row.get("last_login_at"),
         }
         for row in users
     ]

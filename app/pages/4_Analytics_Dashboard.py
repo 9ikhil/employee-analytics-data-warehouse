@@ -75,7 +75,7 @@ def _load_project_bottlenecks(_analytics_mgr: Any, mode_key: str, scope_id: int)
     return _analytics_mgr.project_bottlenecks()
 
 
-@st.cache_data(ttl=300, show_spinner="Loading employee SCD Type 2 history...")
+@st.cache_data(ttl=300, show_spinner="Loading career history...")
 def _load_scd_history(
     _analytics_mgr: Any, mode_key: str, scope_id: int, employee_id: int
 ) -> pd.DataFrame:
@@ -116,7 +116,7 @@ def _parse_positive_int(raw_value: str, label: str = "Employee ID") -> int:
 
 
 def _render_kpi_section(analytics_mgr: Any, mode_key: str, scope_id: int) -> None:
-    st.subheader("A. KPI Overview")
+    st.subheader("KPI Overview")
     try:
         kpi = _load_kpi_summary(analytics_mgr, mode_key, scope_id) or {}
     except Exception as exc:
@@ -140,7 +140,7 @@ def _render_yoy_section(
     mode_key: str,
     scope_id: int,
 ) -> None:
-    st.subheader("B. Year-over-Year Performance Trend")
+    st.subheader("Year-over-Year Performance Trend")
     dept_names: list[str] = []
     if emp_mgr is not None:
         try:
@@ -195,8 +195,21 @@ def _render_yoy_section(
     fig.update_yaxes(range=[1.0, 5.2])
     st.plotly_chart(fig, use_container_width=True)
 
-    with st.expander("View YoY Trend Data Table"):
-        st.dataframe(df_yoy, use_container_width=True, hide_index=True)
+    with st.expander("View yearly performance details"):
+        st.dataframe(
+            df_yoy.rename(
+                columns={
+                    "year": "Year",
+                    "department_name": "Department",
+                    "review_count": "Review Count",
+                    "avg_rating": "Average Rating",
+                    "prev_year_avg_rating": "Previous Year Average Rating",
+                    "yoy_rating_delta": "Change from Previous Year",
+                }
+            ),
+            use_container_width=True,
+            hide_index=True,
+        )
 
 
 def _render_top_performers_section(
@@ -205,11 +218,10 @@ def _render_top_performers_section(
     mode_key: str,
     scope_id: int,
 ) -> None:
-    st.subheader("C. Top Performers by Department (`DENSE_RANK`)")
+    st.subheader("Top Performing Employees by Department")
     st.caption(
-        "`DENSE_RANK()` preserves ties at each rank level, so requesting top ranks can return many "
-        "tied employees. Queries use database-side pagination (`LIMIT`/`OFFSET`) plus a rank-count "
-        "summary so large tied results never overload browser memory."
+        "Employees with the same performance level are shown together. Use the controls to choose "
+        "which departments and performance levels to include."
     )
 
     dept_names: list[str] = []
@@ -222,7 +234,7 @@ def _render_top_performers_section(
     c1, c2, c3 = st.columns([1, 2, 1])
     with c1:
         top_n = st.number_input(
-            "Top N Ranks", min_value=1, max_value=10, value=3, step=1, key="dash_top_n"
+            "Top Performance Levels", min_value=1, max_value=10, value=3, step=1, key="dash_top_n"
         )
     with c2:
         dept_list = ["All Departments", *sorted(set(dept_names))]
@@ -267,13 +279,13 @@ def _render_top_performers_section(
     rank_summary = ", ".join(f"Rank {int(r)}: {int(cnt):,}" for r, cnt in sorted(rank_counts.items()))
     if total_rows > len(page_df):
         st.info(
-            f"**Tie & Pagination Notice:** `{total_rows:,}` employees fall within rank <= {int(top_n)} "
-            f"({rank_summary}). Showing rows **{offset + 1:,}–{offset + len(page_df):,}**; "
-            f"**{total_rows - (offset + len(page_df)):,}** additional tied/ranked employees exist beyond this view.",
+            f"**Showing employees across the top {int(top_n)} performance levels** "
+            f"({rank_summary}). Showing employees **{offset + 1:,}–{offset + len(page_df):,}**; "
+            f"**{total_rows - (offset + len(page_df)):,}** more employees are available.",
             icon="ℹ️",
         )
     else:
-        st.caption(f"Showing all `{total_rows:,}` ranked rows ({rank_summary}).")
+        st.caption(f"Showing all {total_rows:,} employees in the selected performance levels ({rank_summary}).")
 
     nav_l, nav_m, nav_r = st.columns([1, 2, 1])
     with nav_l:
@@ -281,21 +293,33 @@ def _render_top_performers_section(
             st.session_state["dash_top_page"] = max(1, page_num - 1)
             st.rerun()
     with nav_m:
-        st.caption(f"Page {page_num} of {total_pages} (page size: {page_size})")
+        st.caption(f"Page {page_num} of {total_pages}")
     with nav_r:
         if st.button("Next Page", disabled=page_num >= total_pages, key="dash_top_next"):
             st.session_state["dash_top_page"] = min(total_pages, page_num + 1)
             st.rerun()
 
-    st.dataframe(page_df, use_container_width=True, hide_index=True)
+    st.dataframe(
+        page_df.rename(
+            columns={
+                "department_name": "Department",
+                "employee_id": "Employee ID",
+                "full_name": "Employee",
+                "review_count": "Review Count",
+                "avg_rating": "Average Rating",
+                "rank_in_dept": "Performance Rank",
+            }
+        ),
+        use_container_width=True,
+        hide_index=True,
+    )
 
 
 def _render_attrition_section(analytics_mgr: Any, mode_key: str, scope_id: int) -> None:
-    st.subheader("D. Attrition Risk by Department")
+    st.subheader("Employee Departures by Department")
     st.info(
-        "**Descriptive Snapshot Analysis Only:** These metrics summarize observed snapshot attrition outcomes "
-        "recorded in the dataset (`Dim_Employee.is_current = 1`) paired with review satisfaction scores. "
-        "This is descriptive historical reporting and **not a predictive model** of future employee attrition.",
+        "These metrics summarize observed employee departures and review satisfaction. "
+        "They describe past data and do not predict future attrition.",
         icon="ℹ️",
     )
 
@@ -331,20 +355,34 @@ def _render_attrition_section(analytics_mgr: Any, mode_key: str, scope_id: int) 
         text="attrition_rate",
         hover_data=hover_cols,
         labels={"department_name": "Department", "attrition_rate": "Observed Attrition Rate (%)"},
-        title="Observed Snapshot Attrition Rate by Department (%)",
+        title="Employee Departure Rate by Department (%)",
     )
     fig.update_traces(texttemplate="%{text:.2f}%", textposition="outside")
     fig.update_layout(showlegend=False)
     st.plotly_chart(fig, use_container_width=True)
 
-    st.dataframe(df_attr, use_container_width=True, hide_index=True)
+    st.dataframe(
+        df_attr.rename(
+            columns={
+                "department_name": "Department",
+                "headcount": "Employees",
+                "attrition_count": "Departures",
+                "attrition_rate": "Departure Rate (%)",
+                "overtime_pct": "Overtime (%)",
+                "avg_satisfaction": "Average Satisfaction",
+                "avg_work_life_balance": "Average Work-Life Balance",
+                "avg_environment_satisfaction": "Average Environment Satisfaction",
+            }
+        ),
+        use_container_width=True,
+        hide_index=True,
+    )
 
 
 def _render_bottlenecks_section(analytics_mgr: Any, mode_key: str, scope_id: int) -> None:
-    st.subheader("E. Project Bottlenecks")
+    st.subheader("Project Staffing Insights")
     st.caption(
-        "Combines project staffing/allocation (`Assignments`) with review activity (`Fact_PerformanceReviews`). "
-        "Unstaffed or unreviewed projects preserve `NULL` metrics in the table."
+        "Compares project staffing with review activity. Projects without assignments or reviews may show blank values."
     )
 
     try:
@@ -381,14 +419,30 @@ def _render_bottlenecks_section(analytics_mgr: Any, mode_key: str, scope_id: int
     fig.update_layout(yaxis={"categoryorder": "total ascending"})
     st.plotly_chart(fig, use_container_width=True)
 
-    st.dataframe(df_proj, use_container_width=True, hide_index=True)
+    st.dataframe(
+        df_proj.rename(
+            columns={
+                "project_id": "Project ID",
+                "project_name": "Project",
+                "status": "Status",
+                "assigned_count": "Assigned Employees",
+                "avg_allocation_pct": "Average Allocation (%)",
+                "review_count": "Review Count",
+                "review_coverage_pct": "Review Coverage (%)",
+                "avg_rating": "Average Rating",
+                "workload_rank": "Workload Rank",
+                "bottleneck_indicator": "Bottleneck Indicator",
+            }
+        ),
+        use_container_width=True,
+        hide_index=True,
+    )
 
 
 def _render_scd2_section(analytics_mgr: Any, mode_key: str, scope_id: int, use_mock: bool) -> None:
-    st.subheader("F. Employee SCD Type 2 History Explorer")
+    st.subheader("Employee Career History")
     st.caption(
-        "Queries chronological `Dim_Employee` versions for a single Employee ID (never loads all 100k timelines). "
-        "Historical rows (`is_current = 0`) retain `NULL` for attrition and overtime."
+        "Review an employee's previous and current department, role, and compensation details."
     )
 
     default_emp_id = "9001" if use_mock else "35"
@@ -396,7 +450,7 @@ def _render_scd2_section(analytics_mgr: Any, mode_key: str, scope_id: int, use_m
         "Employee ID",
         value=default_emp_id,
         key="dash_scd_emp_id",
-        placeholder="Enter a positive numeric Employee ID (e.g. 35)",
+        placeholder="Enter an employee ID",
     )
     try:
         emp_id = _parse_positive_int(emp_id_raw, "Employee ID")
@@ -407,42 +461,40 @@ def _render_scd2_section(analytics_mgr: Any, mode_key: str, scope_id: int, use_m
     try:
         df_scd = _load_scd_history(analytics_mgr, mode_key, scope_id, emp_id)
     except Exception as exc:
-        st.error(f"Failed to load SCD2 history for Employee ID {emp_id}: {sanitize_error_message(exc)}")
+        st.error(f"Could not load career history for employee {emp_id}: {sanitize_error_message(exc)}")
         return
 
     if df_scd.empty:
-        st.info(f"No SCD Type 2 history found in `Dim_Employee` for Employee ID {emp_id}.")
+        st.info(f"No career history was found for employee {emp_id}.")
         return
 
     display_df = df_scd.copy()
-    display_df["record_status"] = display_df["is_current"].apply(
-        lambda flag: "Current Active" if int(flag) == 1 else "Historical"
+    display_df["Status"] = display_df["is_current"].apply(
+        lambda flag: "Current" if int(flag) == 1 else "Previous"
     )
-    ordered_cols = [
-        c
-        for c in (
-            "version_number",
-            "record_status",
-            "employee_id",
-            "full_name",
-            "department_name",
-            "job_role",
-            "job_level",
-            "monthly_income",
-            "attrition",
-            "overtime",
-            "start_date",
-            "end_date",
-            "is_current",
-            "snapshot_source_note",
-        )
-        if c in display_df.columns
-    ]
-    st.dataframe(display_df[ordered_cols], use_container_width=True, hide_index=True)
+    display_df = display_df.drop(
+        columns=["employee_key", "department_id", "is_current", "snapshot_source_note"],
+        errors="ignore",
+    ).rename(
+        columns={
+            "version_number": "Version",
+            "employee_id": "Employee ID",
+            "full_name": "Employee",
+            "department_name": "Department",
+            "job_role": "Job Role",
+            "job_level": "Job Level",
+            "monthly_income": "Monthly Income",
+            "attrition": "Attrition",
+            "overtime": "Overtime",
+            "start_date": "Effective From",
+            "end_date": "Effective Until",
+        }
+    )
+    st.dataframe(display_df, use_container_width=True, hide_index=True)
 
 
 def render_page() -> None:
-    """Render the Star Schema Analytics Dashboard."""
+    """Render workforce analytics."""
     inject_shell_styles()
     state = initialize_app_state()
 
@@ -454,8 +506,7 @@ def render_page() -> None:
     with hdr_col:
         st.title("📊 Analytics Dashboard")
         st.caption(
-            "Star Schema KPIs, Year-over-Year performance trends, DENSE_RANK top performers, "
-            "snapshot attrition breakdown, project bottlenecks, and SCD2 timelines."
+            "Explore workforce trends, employee performance, attrition, project staffing, and career history."
         )
     with btn_col:
         st.write("")
@@ -465,8 +516,7 @@ def render_page() -> None:
 
     if not state.is_ready or state.analytics_manager is None:
         st.info(
-            "Analytics workflows require initialized managers. Resolve the configuration/connection issue "
-            "or enable `USE_MOCK=1`, then click **Refresh Connection** in the sidebar."
+            "Analytics are temporarily unavailable. Please try again or contact an administrator."
         )
         return
 

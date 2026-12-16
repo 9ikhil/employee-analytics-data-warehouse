@@ -32,11 +32,8 @@ from src.permissions import (  # noqa: E402
     has_permission,
 )
 
-APP_TITLE = "Employee Analytics & Data Warehouse System"
-APP_SUBTITLE = (
-    "Operational HR management (OLTP) paired with a Slowly Changing Dimension "
-    "Type 2 Star Schema Data Warehouse (OLAP)."
-)
+APP_TITLE = "Employee Analytics & Workforce Management"
+APP_SUBTITLE = "Manage employee records, projects, performance reviews, and workforce insights."
 SESSION_STATE_KEY = "app_shell_state"
 _STATE_GENERATION = itertools.count(1)
 
@@ -83,6 +80,9 @@ class AppShellState:
 
 def sanitize_error_message(exc: BaseException, extra_secrets: Sequence[str] = ()) -> str:
     """Return a user-safe error string with any secret/password values redacted."""
+    if not isinstance(exc, (ValueError, TypeError)):
+        return "The request could not be completed. Please try again or contact an administrator."
+
     msg = str(exc).strip() or exc.__class__.__name__
     candidates: list[str] = [str(s) for s in extra_secrets if s]
     env_pw = os.getenv("DB_PASSWORD", "")
@@ -91,6 +91,17 @@ def sanitize_error_message(exc: BaseException, extra_secrets: Sequence[str] = ()
     for secret in candidates:
         if secret and secret in msg:
             msg = msg.replace(secret, "***")
+    lowered = msg.lower()
+    if "dim_date coverage" in lowered:
+        return "Review dates must be between January 1, 2015 and December 31, 2035."
+    if "cannot precede employee hire_date" in lowered:
+        return "A review date cannot be before the employee's hire date."
+    if "cannot be earlier than employee hire_date" in lowered:
+        return "An assignment cannot start before the employee's hire date."
+    if "cannot precede project start_date" in lowered:
+        return "An assignment cannot start before the project's start date."
+    if "cannot be after project end_date" in lowered:
+        return "An assignment cannot be scheduled after the project's end date."
     msg = re.sub(
         r"pbkdf2_sha256\$\d+\$[A-Za-z0-9_-]+\$[A-Za-z0-9_-]+",
         "***",
@@ -263,36 +274,31 @@ def render_sidebar_status(state: AppShellState) -> None:
     """Render mode indicator and safe connection diagnostics in the sidebar."""
     with st.sidebar:
         st.divider()
-        st.caption("Runtime Mode")
+        st.caption("Workspace")
         if state.use_mock:
-            st.markdown('<span class="mode-badge-demo">[DEMO] Mock Mode</span>', unsafe_allow_html=True)
+            st.markdown('<span class="mode-badge-demo">[DEMO] Demo Mode</span>', unsafe_allow_html=True)
             st.caption(
-                "Using in-memory demonstration managers (`USE_MOCK=1`). "
-                "Changes stay in this session only and are not persisted to MySQL."
+                "You are using sample data. Changes are temporary and can be cleared with Reset Demo Data."
             )
         elif state.is_ready:
-            st.markdown('<span class="mode-badge-real">Real MySQL Mode</span>', unsafe_allow_html=True)
-            if state.config_summary:
-                st.caption(
-                    f"Connected to `{state.config_summary['host']}:{state.config_summary['port']}`"
-                )
+            st.markdown('<span class="mode-badge-real">Live Workspace</span>', unsafe_allow_html=True)
         else:
-            st.markdown('<span class="mode-badge-error">Database Unavailable</span>', unsafe_allow_html=True)
-            st.caption(state.error_title or "Database initialization failed.")
+            st.markdown('<span class="mode-badge-error">Workspace Unavailable</span>', unsafe_allow_html=True)
+            st.caption("The workspace could not be loaded. Please try again or contact an administrator.")
 
         if state.authenticated_user is not None:
             user = state.authenticated_user
             role_label = ROLE_LABELS.get(str(user.role), str(user.role).title())
             st.markdown(f"**{user.username}** · `{role_label}`")
             if user.is_demo:
-                st.caption("[DEMO] Role selection is for demonstration only.")
+                st.caption("[DEMO] Demo account")
             if st.button("Log out", use_container_width=True, key="sidebar_logout"):
                 state.bind_authenticated_user(None)
                 st.session_state.pop("login_password", None)
                 st.session_state.pop("login_username", None)
                 st.rerun()
 
-        btn_label = "Reset Demo Session" if state.use_mock else "Refresh Connection"
+        btn_label = "Reset Demo Data" if state.use_mock else "Retry"
         if st.button(btn_label, use_container_width=True, key="sidebar_refresh_conn"):
             if not state.use_mock:
                 DatabaseConnection.reset_instance()
@@ -309,8 +315,7 @@ def render_login_screen(state: AppShellState) -> None:
 
     if state.use_mock:
         st.warning(
-            "**[DEMO] Mock Mode** — choose a demo role to explore the corresponding permissions. "
-            "Demo role selection is not production authentication.",
+            "**[DEMO] Demo Mode** — choose a role to preview the features available to that role.",
             icon="🧪",
         )
         if state.auth_manager is None:
@@ -333,33 +338,30 @@ def render_login_screen(state: AppShellState) -> None:
                 st.rerun()
             except AuthenticationError as exc:
                 st.error(str(exc))
-        st.caption("Available demo users: " + ", ".join(role_to_account.values()))
+        st.caption("Choose a role to explore its available features.")
         return
 
     if state.auth_manager is None:
-        st.error("Authentication is unavailable. Check the MySQL connection configuration.")
+        st.error("Sign-in is temporarily unavailable. Please try again or contact an administrator.")
         return
 
     if state.auth_setup_error:
-        st.error(f"Session validation failed: {state.auth_setup_error}")
+        st.error("Your session could not be verified. Please sign in again.")
 
     try:
         state.auth_manager.check_schema()
         has_users = state.auth_manager.has_users()
-    except AuthenticationSetupError as exc:
-        st.error(str(exc))
-        st.info(
-            "Apply `sql/10_ddl_rbac.sql` to `employee_oltp`, then run "
-            "`python -m src.bootstrap_admin` once to create the first Admin account."
-        )
+    except AuthenticationSetupError:
+        st.error("Account access is not ready yet.")
+        st.info("Please ask an administrator to finish setting up account access.")
         return
-    except DatabaseError as exc:
-        st.error(f"Could not verify authentication setup: {sanitize_error_message(exc)}")
+    except DatabaseError:
+        st.error("Sign-in is temporarily unavailable. Please try again or contact an administrator.")
         return
 
     if not has_users:
         st.warning("No application accounts exist yet.")
-        st.info("Create the first Admin with `python -m src.bootstrap_admin`.")
+        st.info("Please ask an administrator to create the first account.")
         return
 
     def _submit_login() -> None:
@@ -374,8 +376,10 @@ def render_login_screen(state: AppShellState) -> None:
             st.session_state.pop("login_error", None)
         except AuthenticationError:
             st.session_state["login_error"] = "Invalid username or password."
-        except (AuthenticationSetupError, DatabaseError) as exc:
-            st.session_state["login_error"] = sanitize_error_message(exc)
+        except (AuthenticationSetupError, DatabaseError):
+            st.session_state["login_error"] = (
+                "Sign-in is temporarily unavailable. Please try again or contact an administrator."
+            )
 
     with st.form("login_form", clear_on_submit=False):
         st.text_input("Username", key="login_username")
@@ -389,6 +393,40 @@ def render_login_screen(state: AppShellState) -> None:
 def has_access(state: AppShellState, permission: str) -> bool:
     """Check a permission for the active session user."""
     return has_permission(state.authenticated_user, permission)
+
+
+def user_facing_column_name(column: str) -> str:
+    """Convert internal dataframe field names into concise labels for the UI."""
+    labels = {
+        "employee_id": "Employee ID",
+        "project_id": "Project ID",
+        "review_id": "Review ID",
+        "assignment_id": "Assignment ID",
+        "department_id": "Department ID",
+        "manager_id": "Manager ID",
+        "first_name": "First Name",
+        "last_name": "Last Name",
+        "full_name": "Employee",
+        "department_name": "Department",
+        "project_name": "Project",
+        "project_status": "Project Status",
+        "job_role": "Job Role",
+        "job_level": "Job Level",
+        "monthly_income": "Monthly Income",
+        "hire_date": "Hire Date",
+        "years_at_company": "Years at Company",
+        "marital_status": "Marital Status",
+        "role_on_project": "Role on Project",
+        "allocation_pct": "Allocation (%)",
+        "assigned_date": "Assigned Date",
+        "review_date": "Review Date",
+        "performance_rating": "Performance Rating",
+        "job_satisfaction": "Job Satisfaction",
+        "work_life_balance": "Work-Life Balance",
+        "environment_satisfaction": "Environment Satisfaction",
+        "assigned_count": "Assigned Employees",
+    }
+    return labels.get(column, column.replace("_", " ").title().replace(" Id", " ID"))
 
 
 def require_page_access(state: AppShellState, permission: str, page_name: str) -> bool:
@@ -409,31 +447,39 @@ def render_mode_banner(state: AppShellState) -> None:
     if state.use_mock:
         if state.is_ready:
             st.warning(
-                "**[DEMO] Mock Mode Active (`USE_MOCK=1`)** — This application is running with "
-                "in-memory demonstration data. Records and edits are **not persisted to MySQL**.",
+                "**[DEMO] Demo Mode** — You are using sample data. Changes are temporary and can be cleared "
+                "with **Reset Demo Data**.",
                 icon="🧪",
             )
         else:
-            st.error(f"**{state.error_title}:** {state.error_detail}", icon="🚨")
+            st.error(
+                "**Demo Workspace Unavailable**\n\n"
+                "Please try again or contact an administrator.",
+                icon="🚨",
+            )
         return
 
     if state.is_ready:
-        summary = state.config_summary or {}
         st.success(
-            f"**Real MySQL Database Mode** — Connected to "
-            f"`{summary.get('host', 'localhost')}:{summary.get('port', 3306)}` "
-            f"(OLTP: `{summary.get('oltp_schema', 'employee_oltp')}`, "
-            f"DWH: `{summary.get('dwh_schema', 'employee_dwh')}`).",
+            "**Live Workspace** — Your changes are saved.",
             icon="✅",
         )
     else:
+        title = state.error_title or "Workspace Unavailable"
         st.error(
-            f"**{state.error_title or 'Database Error'}**\n\n"
-            f"{state.error_detail or 'Unable to initialize the MySQL backend.'}\n\n"
-            "Verify your `.env` or `.streamlit/secrets.toml` settings (never commit real passwords), "
-            "ensure MySQL Server is running, or set `USE_MOCK=1` to explore in `[DEMO]` mode.",
+            f"**{title}**\n\n"
+            "The workspace could not be loaded. Please review the guidance below.",
             icon="🚨",
         )
+        if state.error_title == "Missing or Invalid Database Configuration" and state.error_detail:
+            st.info(f"Configuration needed: {state.error_detail}")
+        elif state.error_title == "MySQL Connection Failed":
+            st.info(
+                "Check that the database service is running and reachable, the connection "
+                "settings are correct, and the database allows connections from this app."
+            )
+        elif state.error_title == "Invalid Mode Configuration" and state.error_detail:
+            st.info(state.error_detail)
 
 
 def render_module_placeholder(
@@ -451,25 +497,11 @@ def render_module_placeholder(
 
     if not state.is_ready:
         st.info(
-            "This module requires initialized application managers. Resolve the configuration "
-            "or connection issue above (or switch to `USE_MOCK=1`) and click **Refresh Connection** "
-            "in the sidebar."
+            "This section is temporarily unavailable. Please try again or contact an administrator."
         )
         return
 
     st.info(
-        "This module is currently a navigation placeholder in the Milestone 5 application shell. "
-        "Interactive forms, tables, and visualizations will be added in the next Milestone 5 steps.",
+        "This section is coming soon.",
         icon="🚧",
     )
-
-    col1, col2 = st.columns([2, 1])
-    with col1:
-        st.subheader("Planned Capabilities")
-        for item in planned_capabilities:
-            st.markdown(f"- {item}")
-    with col2:
-        st.subheader("Connected Backend")
-        st.markdown(f"- **Layer:** `{backend_layer}`")
-        st.markdown(f"- **Active Mode:** `{state.mode_label}`")
-        st.markdown("- **Session Status:** Ready")

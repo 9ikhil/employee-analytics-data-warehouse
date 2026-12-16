@@ -50,7 +50,20 @@ def main() -> None:
 
     render_sidebar_status(state)
     if not state.is_ready:
-        render_mode_banner(state)
+        def _render_workspace_unavailable() -> None:
+            render_mode_banner(state)
+
+        st.navigation(
+            [
+                st.Page(
+                    _render_workspace_unavailable,
+                    title="Workspace Status",
+                    icon="🚨",
+                    default=True,
+                )
+            ],
+            position="sidebar",
+        ).run()
         return
     if state.authenticated_user is None:
         render_login_screen(state)
@@ -72,7 +85,7 @@ def main() -> None:
 
     with st.sidebar:
         st.markdown(f"### 🏢 {APP_TITLE}")
-        st.caption("OLTP Operations & Star Schema DWH")
+        st.caption("Team operations and workforce insights")
 
     current_page = st.navigation(pages, position="sidebar")
     current_page.run()

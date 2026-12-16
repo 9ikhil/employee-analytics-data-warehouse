@@ -52,7 +52,7 @@ def test_analytics_dashboard_mock_mode_sections_and_scd2_lookup(monkeypatch: pyt
 
     assert not at.exception
     assert not at.error
-    assert any("[DEMO] Mock Mode" in str(w.value) for w in at.warning)
+    assert any("[DEMO] Demo Mode" in str(w.value) for w in at.warning)
 
     # KPI cards rendered
     metric_labels = {m.label: m.value for m in at.metric}
@@ -64,21 +64,21 @@ def test_analytics_dashboard_mock_mode_sections_and_scd2_lookup(monkeypatch: pyt
     assert len(at.get("plotly_chart")) == 3
 
     # Descriptive attrition disclaimer present
-    assert any("not a predictive model" in str(i.value).lower() for i in at.info)
+    assert any("do not predict future attrition" in str(i.value).lower() for i in at.info)
 
     # YoY department filter works
     at.selectbox(key="dash_yoy_dept").set_value("Sales").run()
     assert not at.exception
     assert len(at.get("plotly_chart")) == 3
 
-    # SCD2 lookup for 9001 distinguishes Historical vs Current Active
+    # Career history for 9001 distinguishes previous and current roles
     scd_df = at.dataframe[-1].value
-    assert list(scd_df["record_status"]) == ["Historical", "Current Active"]
+    assert list(scd_df["Status"]) == ["Previous", "Current"]
 
     # No-history employee shows info state cleanly
     at.text_input(key="dash_scd_emp_id").set_value("999999").run()
     assert not at.exception
-    assert any("No SCD Type 2 history found" in str(i.value) for i in at.info)
+    assert any("No career history was found" in str(i.value) for i in at.info)
 
     # Invalid employee ID shows validation error cleanly
     at.text_input(key="dash_scd_emp_id").set_value("invalid_id").run()
@@ -150,13 +150,13 @@ def test_analytics_dashboard_large_tied_rank_pagination_and_cache_refresh(
 
     # Bounded page rendering: 25 of 120 tied rows shown with explicit tie/pagination notice
     assert any(
-        "120" in str(i.value) and "95" in str(i.value) and "additional tied/ranked employees" in str(i.value)
+        "120" in str(i.value) and "95" in str(i.value) and "more employees are available" in str(i.value)
         for i in at.info
     )
     top_perf_page1 = at.dataframe[1].value
-    assert "rank_in_dept" in top_perf_page1.columns
+    assert "Performance Rank" in top_perf_page1.columns
     assert len(top_perf_page1) == 25
-    assert int(top_perf_page1.iloc[0]["employee_id"]) == 1000
+    assert int(top_perf_page1.iloc[0]["Employee ID"]) == 1000
 
     # Advancing page fetches ONLY offset=25 via DB-side pagination (page 1 stays cached!)
     at.button(key="dash_top_next").click().run()
@@ -169,7 +169,7 @@ def test_analytics_dashboard_large_tied_rank_pagination_and_cache_refresh(
         "limit": 25,
         "offset": 25,
     }
-    assert int(at.dataframe[1].value.iloc[0]["employee_id"]) == 1025
+    assert int(at.dataframe[1].value.iloc[0]["Employee ID"]) == 1025
 
     # Returning to page 1 hits the cached page (no extra query!)
     at.button(key="dash_top_prev").click().run()
@@ -269,7 +269,7 @@ def test_live_analytics_dashboard_renders_100k_dwh_with_bounded_pagination(
 
         # Bounded top performers table (25 rows shown even though 97k+ tied rows returned)
         top_df = at.dataframe[1].value
-        assert "rank_in_dept" in top_df.columns
+        assert "Performance Rank" in top_df.columns
         assert len(top_df) == 25
         # All 3 Plotly charts rendered
         assert len(at.get("plotly_chart")) == 3
