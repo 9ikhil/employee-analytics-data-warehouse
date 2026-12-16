@@ -1,0 +1,108 @@
+classDiagram
+    class DatabaseConfig {
+        +str host
+        +int port
+        +str user
+        -str password
+        +str staging_schema
+        +str oltp_schema
+        +str dwh_schema
+        +bool use_mock
+        +validate()
+        +schema_name(alias)
+    }
+
+    class DatabaseConnection {
+        <<Singleton>>
+        -_instance DatabaseConnection
+        -_connections dict
+        -_conn_lock RLock
+        +get_instance(config)
+        +reset_instance()
+        +get_connection(schema)
+        +transaction(schema)
+        +execute_query(sql, params, schema)
+        +execute_write(sql, params, schema)
+        +call_procedure(name, args, schema)
+        +close_all()
+    }
+
+    class BaseManager {
+        +fetch_all()
+        +fetch_one()
+        +fetch_df()
+        +execute_write()
+        +call_procedure()
+    }
+
+    class EmployeeManager {
+        +add_employee(emp, sync_dwh)
+        +get_employee(id)
+        +list_employees()
+        +update_employee()
+        +update_employee_department()
+        +get_employee_scd_history()
+    }
+
+    class ProjectManager {
+        +create_project(p)
+        +get_project(id)
+        +list_projects()
+        +update_project()
+        +assign_employee()
+        +get_project_assignments()
+    }
+
+    class ReviewManager {
+        +submit_review(r)
+        +get_review(id)
+        +list_reviews()
+        +update_review()
+    }
+
+    class AnalyticsManager {
+        +kpi_summary()
+        +yoy_performance_trend()
+        +top_performers_by_department()
+        +top_performers_summary()
+        +attrition_risk_by_department()
+        +project_bottlenecks()
+        +employee_scd_history()
+    }
+
+    class Factory {
+        <<src/factory.py>>
+        +should_use_mock() bool
+        +get_managers()
+    }
+
+    class MockManagers {
+        <<USE_MOCK=1>>
+        +_DemoStore store
+        +MockEmployeeManager
+        +MockProjectManager
+        +MockReviewManager
+        +MockAnalyticsManager
+    }
+
+    class EntitiesAndHelpers {
+        <<src/entities>>
+        +Employee
+        +Project
+        +Review
+        +validate_assignment_rules()
+        +validate_review_dates()
+    }
+
+    DatabaseConnection --> DatabaseConfig : uses
+    DatabaseConnection <|-- BaseManager
+    BaseManager <|-- EmployeeManager
+    BaseManager <|-- ProjectManager
+    BaseManager <|-- ReviewManager
+    BaseManager <|-- AnalyticsManager
+    Factory ..> DatabaseConnection : USE_MOCK=0
+    Factory ..> MockManagers : USE_MOCK=1
+    EmployeeManager ..> EntitiesAndHelpers : validates
+    ProjectManager ..> EntitiesAndHelpers : validates
+    ReviewManager ..> EntitiesAndHelpers : validates
+    MockManagers ..> EntitiesAndHelpers : validates

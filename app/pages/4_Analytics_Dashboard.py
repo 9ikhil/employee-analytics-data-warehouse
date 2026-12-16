@@ -22,6 +22,11 @@ from app.shell import (  # noqa: E402
     require_page_access,
     sanitize_error_message,
 )
+from src.export_utils import (  # noqa: E402
+    build_export_filename,
+    dataframe_to_csv_bytes,
+    executive_summary_to_bytes,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -115,13 +120,13 @@ def _parse_positive_int(raw_value: str, label: str = "Employee ID") -> int:
     return int(text)
 
 
-def _render_kpi_section(analytics_mgr: Any, mode_key: str, scope_id: int) -> None:
+def _render_kpi_section(analytics_mgr: Any, mode_key: str, scope_id: int) -> dict[str, Any]:
     st.subheader("A. KPI Overview")
     try:
         kpi = _load_kpi_summary(analytics_mgr, mode_key, scope_id) or {}
     except Exception as exc:
         st.error(f"Failed to load KPI summary: {sanitize_error_message(exc)}")
-        return
+        return {}
 
     r1_c1, r1_c2, r1_c3 = st.columns(3)
     r1_c1.metric("Total Employees", f"{_safe_int(kpi.get('total_employees')):,}")
@@ -132,6 +137,7 @@ def _render_kpi_section(analytics_mgr: Any, mode_key: str, scope_id: int) -> Non
     r2_c1.metric("Observed Attrition Count", f"{_safe_int(kpi.get('attrition_count')):,}")
     r2_c2.metric("Observed Attrition Rate", f"{_safe_float(kpi.get('attrition_rate')):.2f}%")
     r2_c3.metric("Active Projects", f"{_safe_int(kpi.get('active_projects')):,}")
+    return kpi
 
 
 def _render_yoy_section(
@@ -197,6 +203,14 @@ def _render_yoy_section(
 
     with st.expander("View YoY Trend Data Table"):
         st.dataframe(df_yoy, use_container_width=True, hide_index=True)
+
+    st.download_button(
+        "Export YoY CSV",
+        data=dataframe_to_csv_bytes(df_yoy),
+        file_name=build_export_filename("yoy_performance_trend", "csv"),
+        mime="text/csv",
+        key="download_yoy_csv",
+    )
 
 
 def _render_top_performers_section(
@@ -288,9 +302,16 @@ def _render_top_performers_section(
             st.rerun()
 
     st.dataframe(page_df, use_container_width=True, hide_index=True)
+    st.download_button(
+        "Export Current Page CSV",
+        data=dataframe_to_csv_bytes(page_df),
+        file_name=build_export_filename("top_performers_page", "csv"),
+        mime="text/csv",
+        key="download_top_performers_csv",
+    )
 
 
-def _render_attrition_section(analytics_mgr: Any, mode_key: str, scope_id: int) -> None:
+def _render_attrition_section(analytics_mgr: Any, mode_key: str, scope_id: int) -> pd.DataFrame:
     st.subheader("D. Attrition Risk by Department")
     st.info(
         "**Descriptive Snapshot Analysis Only:** These metrics summarize observed snapshot attrition outcomes "
@@ -303,11 +324,11 @@ def _render_attrition_section(analytics_mgr: Any, mode_key: str, scope_id: int) 
         df_attr = _load_attrition_risk(analytics_mgr, mode_key, scope_id)
     except Exception as exc:
         st.error(f"Failed to load attrition breakdown: {sanitize_error_message(exc)}")
-        return
+        return pd.DataFrame()
 
     if df_attr.empty:
         st.info("No department attrition data available.")
-        return
+        return df_attr
 
     plot_df = df_attr.copy()
     plot_df["attrition_rate"] = pd.to_numeric(plot_df["attrition_rate"], errors="coerce").fillna(0.0)
@@ -338,9 +359,17 @@ def _render_attrition_section(analytics_mgr: Any, mode_key: str, scope_id: int) 
     st.plotly_chart(fig, use_container_width=True)
 
     st.dataframe(df_attr, use_container_width=True, hide_index=True)
+    st.download_button(
+        "Export Attrition CSV",
+        data=dataframe_to_csv_bytes(df_attr),
+        file_name=build_export_filename("attrition_risk_by_department", "csv"),
+        mime="text/csv",
+        key="download_attrition_csv",
+    )
+    return df_attr
 
 
-def _render_bottlenecks_section(analytics_mgr: Any, mode_key: str, scope_id: int) -> None:
+def _render_bottlenecks_section(analytics_mgr: Any, mode_key: str, scope_id: int) -> pd.DataFrame:
     st.subheader("E. Project Bottlenecks")
     st.caption(
         "Combines project staffing/allocation (`Assignments`) with review activity (`Fact_PerformanceReviews`). "
@@ -351,11 +380,11 @@ def _render_bottlenecks_section(analytics_mgr: Any, mode_key: str, scope_id: int
         df_proj = _load_project_bottlenecks(analytics_mgr, mode_key, scope_id)
     except Exception as exc:
         st.error(f"Failed to load project bottlenecks: {sanitize_error_message(exc)}")
-        return
+        return pd.DataFrame()
 
     if df_proj.empty:
         st.info("No project bottleneck analytics available.")
-        return
+        return df_proj
 
     plot_df = df_proj.copy()
     plot_df["plot_alloc"] = pd.to_numeric(plot_df["avg_allocation_pct"], errors="coerce").fillna(0.0)
@@ -382,6 +411,14 @@ def _render_bottlenecks_section(analytics_mgr: Any, mode_key: str, scope_id: int
     st.plotly_chart(fig, use_container_width=True)
 
     st.dataframe(df_proj, use_container_width=True, hide_index=True)
+    st.download_button(
+        "Export Bottlenecks CSV",
+        data=dataframe_to_csv_bytes(df_proj),
+        file_name=build_export_filename("project_bottlenecks", "csv"),
+        mime="text/csv",
+        key="download_bottlenecks_csv",
+    )
+    return df_proj
 
 
 def _render_scd2_section(analytics_mgr: Any, mode_key: str, scope_id: int, use_mock: bool) -> None:
@@ -439,6 +476,13 @@ def _render_scd2_section(analytics_mgr: Any, mode_key: str, scope_id: int, use_m
         if c in display_df.columns
     ]
     st.dataframe(display_df[ordered_cols], use_container_width=True, hide_index=True)
+    st.download_button(
+        "Export Employee SCD2 CSV",
+        data=dataframe_to_csv_bytes(display_df[ordered_cols]),
+        file_name=build_export_filename(f"employee_{emp_id}_scd2_history", "csv"),
+        mime="text/csv",
+        key="download_scd2_csv",
+    )
 
 
 def render_page() -> None:
@@ -462,6 +506,7 @@ def render_page() -> None:
         if st.button("Refresh Analytics Data", use_container_width=True, key="analytics_refresh_btn"):
             clear_analytics_caches()
             st.rerun()
+        exec_summary_slot = st.empty()
 
     if not state.is_ready or state.analytics_manager is None:
         st.info(
@@ -475,20 +520,37 @@ def render_page() -> None:
     mode_key = "mock" if state.use_mock else "real"
     scope_id = state.generation
 
-    _render_kpi_section(analytics_mgr, mode_key, scope_id)
+    kpi_data = _render_kpi_section(analytics_mgr, mode_key, scope_id)
+    attrition_df: pd.DataFrame | None = None
+    bottlenecks_df: pd.DataFrame | None = None
+
     if has_access(state, "analytics.full"):
         st.divider()
         _render_yoy_section(analytics_mgr, emp_mgr, mode_key, scope_id)
         st.divider()
         _render_top_performers_section(analytics_mgr, emp_mgr, mode_key, scope_id)
         st.divider()
-        _render_attrition_section(analytics_mgr, mode_key, scope_id)
+        attrition_df = _render_attrition_section(analytics_mgr, mode_key, scope_id)
     if has_access(state, "analytics.project"):
         st.divider()
-        _render_bottlenecks_section(analytics_mgr, mode_key, scope_id)
+        bottlenecks_df = _render_bottlenecks_section(analytics_mgr, mode_key, scope_id)
     if has_access(state, "analytics.scd"):
         st.divider()
         _render_scd2_section(analytics_mgr, mode_key, scope_id, state.use_mock)
+
+    exec_summary_slot.download_button(
+        "Download Executive Summary",
+        data=executive_summary_to_bytes(
+            kpi_data,
+            attrition_df,
+            bottlenecks_df,
+            mode_label=state.mode_label,
+        ),
+        file_name=build_export_filename("executive_analytics_summary", "md"),
+        mime="text/markdown",
+        use_container_width=True,
+        key="download_exec_summary",
+    )
 
 
 render_page()

@@ -1,0 +1,102 @@
+<mxfile host="app.diagrams.net" modified="2026-12-13T13:35:00.000Z" agent="Antigravity" version="24.7.17">
+  <diagram id="etl-transfer-seq" name="Live Department Transfer &amp; Batch ETL Sequence">
+    <mxGraphModel background="#ffffff" dx="1480" dy="960" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1440" pageHeight="960" math="0" shadow="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+
+        <!-- Title -->
+        <mxCell id="seq_title" value="Transaction &amp; ETL Flows: Live Department Transfer Sequence + Batch sp_run_full_etl()" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fontSize=15;fillColor=#f5f5f5;strokeColor=#666666;fontColor=#111827;" vertex="1" parent="1">
+          <mxGeometry x="40" y="20" width="1360" height="44" as="geometry"/>
+        </mxCell>
+
+        <!-- Panel 1: Live Department Transfer (Top) -->
+        <mxCell id="grp_live" value="A. Live Department Transfer Flow (1_Employee_Management.py -&gt; OLTP Transaction -&gt; DWH SCD2 Procedure)" style="swimlane;fontStyle=1;startSize=28;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#111827;" vertex="1" parent="1">
+          <mxGeometry x="40" y="85" width="1360" height="450" as="geometry"/>
+        </mxCell>
+
+        <!-- Lifelines Headers -->
+        <mxCell id="ll_ui" value="1_Employee_Management.py" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#111827;fontSize=12;" vertex="1" parent="grp_live">
+          <mxGeometry x="30" y="45" width="210" height="42" as="geometry"/>
+        </mxCell>
+        <mxCell id="ll_mgr" value="EmployeeManager&#xa;update_employee_department()" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fillColor=#e1d5e7;strokeColor=#9673a6;fontColor=#111827;fontSize=12;" vertex="1" parent="grp_live">
+          <mxGeometry x="340" y="45" width="240" height="42" as="geometry"/>
+        </mxCell>
+        <mxCell id="ll_oltp" value="MySQL: employee_oltp&#xa;(Employees + Employee_History)" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fillColor=#ffffff;strokeColor=#6c8ebf;fontColor=#111827;fontSize=12;" vertex="1" parent="grp_live">
+          <mxGeometry x="690" y="45" width="240" height="42" as="geometry"/>
+        </mxCell>
+        <mxCell id="ll_dwh" value="MySQL: employee_dwh&#xa;sp_scd2_dim_employee_single()" style="rounded=1;whiteSpace=wrap;html=1;fontStyle=1;fillColor=#ffe6cc;strokeColor=#d79b00;fontColor=#111827;fontSize=12;" vertex="1" parent="grp_live">
+          <mxGeometry x="1040" y="45" width="270" height="42" as="geometry"/>
+        </mxCell>
+
+        <!-- Vertical Lifeline Bars -->
+        <mxCell id="bar_ui" value="" style="line;direction=south;html=1;dashed=1;strokeColor=#374151;" vertex="1" parent="grp_live">
+          <mxGeometry x="130" y="87" width="10" height="340" as="geometry"/>
+        </mxCell>
+        <mxCell id="bar_mgr" value="" style="line;direction=south;html=1;dashed=1;strokeColor=#374151;" vertex="1" parent="grp_live">
+          <mxGeometry x="455" y="87" width="10" height="340" as="geometry"/>
+        </mxCell>
+        <mxCell id="bar_oltp" value="" style="line;direction=south;html=1;dashed=1;strokeColor=#374151;" vertex="1" parent="grp_live">
+          <mxGeometry x="805" y="87" width="10" height="340" as="geometry"/>
+        </mxCell>
+        <mxCell id="bar_dwh" value="" style="line;direction=south;html=1;dashed=1;strokeColor=#374151;" vertex="1" parent="grp_live">
+          <mxGeometry x="1170" y="87" width="10" height="340" as="geometry"/>
+        </mxCell>
+
+        <!-- Sequence Step Boxes / Arrows -->
+        <mxCell id="s1_call" value="1. Apply Department Change (new_dept, role, level, salary, eff_date)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#374151;fontColor=#111827;fontSize=11;" vertex="1" parent="grp_live">
+          <mxGeometry x="150" y="105" width="295" height="34" as="geometry"/>
+        </mxCell>
+        <mxCell id="s2_tx" value="2. Atomic OLTP Transaction (with self.transaction('oltp')):&#xa;a) SELECT ... FROM Employees WHERE id=%s FOR UPDATE&#xa;b) INSERT INTO Employee_History (old dept/role/level/salary + eff_date)&#xa;c) UPDATE Employees SET new dept/role/level/salary&#xa;d) COMMIT (or automatic ROLLBACK on any OLTP SQL/validation error)" style="rounded=1;whiteSpace=wrap;html=1;align=left;spacingLeft=10;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#111827;fontSize=11;" vertex="1" parent="grp_live">
+          <mxGeometry x="470" y="152" width="450" height="86" as="geometry"/>
+        </mxCell>
+        <mxCell id="s3_sp" value="3. Outside OLTP Tx: CALL sp_scd2_dim_employee_single(id)&#xa;- Step 2a: Expire old is_current=1 row (end_date = new_start - 1d)&#xa;- Step 2b: Same-day precedence (updates in place if same start_date)&#xa;- Step 2c: Insert new is_current=1 row (end_date = 9999-12-31)" style="rounded=1;whiteSpace=wrap;html=1;align=left;spacingLeft=10;fillColor=#ffe6cc;strokeColor=#d79b00;fontColor=#111827;fontSize=11;" vertex="1" parent="grp_live">
+          <mxGeometry x="760" y="254" width="435" height="76" as="geometry"/>
+        </mxCell>
+        <mxCell id="s4_res" value="4. Returns DepartmentChangeResult(updated, oltp_committed, dwh_synced, error)&#xa;UI prints OLTP &amp; DWH banners separately (so OLTP commit is never hidden if DWH fails)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#111827;fontSize=11;" vertex="1" parent="grp_live">
+          <mxGeometry x="145" y="348" width="520" height="52" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e_s1_s2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#374151;strokeWidth=1.5;fontColor=#111827;labelBackgroundColor=#ffffff;" edge="1" parent="grp_live" source="s1_call" target="s2_tx">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e_s2_s3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#374151;strokeWidth=1.5;fontColor=#111827;labelBackgroundColor=#ffffff;" edge="1" parent="grp_live" source="s2_tx" target="s3_sp">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e_s3_s4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#374151;strokeWidth=1.5;fontColor=#111827;labelBackgroundColor=#ffffff;" edge="1" parent="grp_live" source="s3_sp" target="s4_res">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+
+        <!-- Panel 2: Batch ETL Orchestrator (Bottom) -->
+        <mxCell id="grp_batch" value="B. Full Batch Data Warehouse ETL Orchestrator — employee_dwh.sp_run_full_etl() (Strict Dependency Order)" style="swimlane;fontStyle=1;startSize=28;fillColor=#ffe6cc;strokeColor=#d79b00;fontColor=#111827;" vertex="1" parent="1">
+          <mxGeometry x="40" y="565" width="1360" height="210" as="geometry"/>
+        </mxCell>
+        <mxCell id="b_step1" value="Step 1: sp_load_dim_department()&#xa;Syncs Departments -&gt; Dim_Department&#xa;(Preserves surrogate department_key)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d79b00;fontColor=#111827;fontSize=11;" vertex="1" parent="grp_batch">
+          <mxGeometry x="25" y="50" width="275" height="80" as="geometry"/>
+        </mxCell>
+        <mxCell id="b_step2" value="Step 2: sp_load_dim_project()&#xa;Syncs Projects -&gt; Dim_Project&#xa;(Safeguards project_key = -1 No Project)" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d79b00;fontColor=#111827;fontSize=11;" vertex="1" parent="grp_batch">
+          <mxGeometry x="355" y="50" width="275" height="80" as="geometry"/>
+        </mxCell>
+        <mxCell id="b_step3" value="Step 3: sp_scd2_dim_employee()&#xa;Set-based SCD2 sync across all 100k&#xa;Employees + Employee_History rows" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#d79b00;fontColor=#111827;fontSize=11;" vertex="1" parent="grp_batch">
+          <mxGeometry x="685" y="50" width="275" height="80" as="geometry"/>
+        </mxCell>
+        <mxCell id="b_step4" value="Step 4: sp_load_fact_reviews()&#xa;Point-in-time Dim_Employee lookup&#xa;(review_date BETWEEN start &amp; end)&#xa;+ COALESCE(project_id, -1) + Dim_Date" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#111827;fontSize=11;" vertex="1" parent="grp_batch">
+          <mxGeometry x="1015" y="45" width="320" height="90" as="geometry"/>
+        </mxCell>
+        <mxCell id="b_guard" value="Safety &amp; Idempotency: Pre-insert integrity guards raise SIGNAL SQLSTATE '45000' on missing/ambiguous mappings; NULL-safe (&lt;=&gt;) updates avoid no-op writes; SQLEXCEPTION RESIGNAL halts subsequent steps." style="rounded=1;whiteSpace=wrap;html=1;fillColor=#fff2cc;strokeColor=#d6b656;fontColor=#111827;fontSize=11;" vertex="1" parent="grp_batch">
+          <mxGeometry x="25" y="152" width="1310" height="38" as="geometry"/>
+        </mxCell>
+
+        <mxCell id="e_b1_b2" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#374151;strokeWidth=1.5;fontColor=#111827;labelBackgroundColor=#ffffff;" edge="1" parent="grp_batch" source="b_step1" target="b_step2">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e_b2_b3" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#374151;strokeWidth=1.5;fontColor=#111827;labelBackgroundColor=#ffffff;" edge="1" parent="grp_batch" source="b_step2" target="b_step3">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+        <mxCell id="e_b3_b4" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;strokeColor=#374151;strokeWidth=1.5;fontColor=#111827;labelBackgroundColor=#ffffff;" edge="1" parent="grp_batch" source="b_step3" target="b_step4">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
