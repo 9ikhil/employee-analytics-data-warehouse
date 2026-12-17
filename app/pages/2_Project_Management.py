@@ -16,9 +16,12 @@ if str(ROOT_DIR) not in sys.path:
 
 from app.shell import (  # noqa: E402
     initialize_app_state,
+    has_access,
     inject_shell_styles,
     render_mode_banner,
+    require_page_access,
     sanitize_error_message,
+    user_facing_column_name,
 )
 from src.db_manager import DatabaseError  # noqa: E402
 from src.entities._helpers import CLOSED_PROJECT_STATUSES, OPEN_END_DATE, coerce_date  # noqa: E402
@@ -76,9 +79,9 @@ def _render_directory_tab(proj_mgr: Any, departments: list[dict[str, Any]], use_
     """Render searchable, filterable, paginated project directory."""
     st.subheader("Project Directory")
     if use_mock:
-        st.caption("[DEMO] Displaying in-memory demonstration projects only.")
+        st.caption("[DEMO] Showing sample projects.")
     else:
-        st.caption("Browse operational projects from `employee_oltp.Projects` with assignment counts.")
+        st.caption("Browse projects and see how many employees are assigned to each.")
 
     dept_ids, dept_labels = _format_department_options(departments)
     dept_options: list[int | None] = [None, *dept_ids]
@@ -134,7 +137,7 @@ def _render_directory_tab(proj_mgr: Any, departments: list[dict[str, Any]], use_
             st.session_state["proj_dir_page"] = max(1, page_num - 1)
             st.rerun()
     with nav_m:
-        st.caption(f"Page {page_num} | Showing up to {page_size} rows starting at offset {offset}")
+        st.caption(f"Page {page_num} · Showing up to {page_size} projects")
     with nav_r:
         if st.button("Next Page", disabled=len(df) < int(page_size), key="proj_dir_next"):
             st.session_state["proj_dir_page"] = page_num + 1
@@ -158,16 +161,20 @@ def _render_directory_tab(proj_mgr: Any, departments: list[dict[str, Any]], use_
         )
         if col in df.columns
     ]
-    st.dataframe(df[display_cols], use_container_width=True, hide_index=True)
+    st.dataframe(
+        df[display_cols].rename(columns=user_facing_column_name),
+        use_container_width=True,
+        hide_index=True,
+    )
 
 
 def _render_create_tab(proj_mgr: Any, departments: list[dict[str, Any]], use_mock: bool) -> None:
     """Render validated project creation form backed by Project and create_project()."""
     st.subheader("Create New Project")
     if use_mock:
-        st.caption("[DEMO] Created projects are stored in memory only (not persisted to MySQL).")
+        st.caption("[DEMO] New projects are temporary sample data.")
     else:
-        st.caption("Creates a new project in `employee_oltp.Projects` (Project ID is auto-assigned).")
+        st.caption("Add a new project to your organization's portfolio.")
 
     if not departments:
         st.warning("No departments found. Cannot create a project without a department.")
@@ -215,9 +222,9 @@ def _render_create_tab(proj_mgr: Any, departments: list[dict[str, Any]], use_moc
         )
         new_id = proj_mgr.create_project(project)
         if use_mock:
-            st.success(f"[DEMO] Project created in demonstration store with Project ID {new_id} (not persisted to MySQL).")
+            st.success(f"[DEMO] Project {new_id} created. Changes are temporary.")
         else:
-            st.success(f"Project created in `employee_oltp.Projects` with Project ID {new_id}.")
+            st.success(f"Project {new_id} created successfully.")
     except (ValueError, TypeError, DatabaseError) as exc:
         st.error(f"Could not create project: {sanitize_error_message(exc)}")
     except Exception as exc:
@@ -228,8 +235,7 @@ def _render_update_tab(proj_mgr: Any, departments: list[dict[str, Any]], use_moc
     """Render project edit form with read-only project_id via ProjectManager.update_project()."""
     st.subheader("Update Project")
     st.caption(
-        "Project ID is read-only. Updating a project updates `employee_oltp.Projects` only and "
-        "does not automatically alter existing employee assignments."
+        "Project ID is read-only. Updating project details does not change existing employee assignments."
     )
 
     default_id = int(st.session_state.get("proj_update_loaded_id") or (901 if use_mock else 1))
@@ -333,9 +339,9 @@ def _render_update_tab(proj_mgr: Any, departments: list[dict[str, Any]], use_moc
         if not updated:
             st.info("No project updates were applied.")
         elif use_mock:
-            st.success(f"[DEMO] Updated Project ID {active_id} in demonstration store (not persisted to MySQL).")
+            st.success(f"[DEMO] Project {active_id} updated. Changes are temporary.")
         else:
-            st.success(f"Updated Project ID {active_id} in `employee_oltp.Projects`.")
+            st.success(f"Project {active_id} updated successfully.")
     except (ValueError, TypeError, DatabaseError) as exc:
         st.error(f"Could not update project: {sanitize_error_message(exc)}")
     except Exception as exc:
@@ -346,9 +352,9 @@ def _render_assign_tab(proj_mgr: Any, emp_mgr: Any, use_mock: bool) -> None:
     """Render employee-to-project assignment workflow with allocation warning and manager validation."""
     st.subheader("Assign Employee to Project")
     if use_mock:
-        st.caption("[DEMO] Assignments are stored in the in-memory demo store only.")
+        st.caption("[DEMO] Assignments are temporary sample data.")
     else:
-        st.caption("Validates existence, hire date, project window, project status, and overlap in MySQL.")
+        st.caption("Assignments are checked against employee start dates, project schedules, and existing allocations.")
 
     try:
         projects_df = proj_mgr.list_projects(limit=200, offset=0)
@@ -364,7 +370,7 @@ def _render_assign_tab(proj_mgr: Any, emp_mgr: Any, use_mock: bool) -> None:
         )
     emp_record = None
     try:
-        emp_record = emp_mgr.get_employee(int(employee_id))
+        emp_record = emp_mgr.get_employee_assignment_profile(int(employee_id))
     except Exception as exc:
         st.error(f"Unable to inspect employee {employee_id}: {sanitize_error_message(exc)}")
 
@@ -405,7 +411,11 @@ def _render_assign_tab(proj_mgr: Any, emp_mgr: Any, use_mock: bool) -> None:
             )
             if col in existing_emp_df.columns
         ]
-        st.dataframe(existing_emp_df[show_cols], use_container_width=True, hide_index=True)
+        st.dataframe(
+            existing_emp_df[show_cols].rename(columns=user_facing_column_name),
+            use_container_width=True,
+            hide_index=True,
+        )
 
     st.divider()
     st.markdown("#### Proposed Assignment Details")
@@ -463,7 +473,7 @@ def _render_assign_tab(proj_mgr: Any, emp_mgr: Any, use_mock: bool) -> None:
 
     if st.button("Assign Employee", type="primary", key="assign_submit_btn"):
         try:
-            new_aid = proj_mgr.assign_employee(
+            proj_mgr.assign_employee(
                 employee_id=int(employee_id),
                 project_id=int(project_id),
                 role=role_on_project,
@@ -473,13 +483,12 @@ def _render_assign_tab(proj_mgr: Any, emp_mgr: Any, use_mock: bool) -> None:
             )
             if use_mock:
                 st.success(
-                    f"[DEMO] Assignment created (ID {new_aid}) for Employee ID {int(employee_id)} "
-                    f"on Project ID {int(project_id)} (not persisted to MySQL)."
+                    f"[DEMO] Assignment created for Employee ID {int(employee_id)} "
+                    f"on Project ID {int(project_id)}. Changes are temporary."
                 )
             else:
                 st.success(
-                    f"Assigned Employee ID {int(employee_id)} to Project ID {int(project_id)} "
-                    f"(assignment_id={new_aid})."
+                    f"Assignment created for Employee ID {int(employee_id)} on Project ID {int(project_id)}."
                 )
         except (ValueError, TypeError, DatabaseError) as exc:
             st.error(f"Assignment rejected: {sanitize_error_message(exc)}")
@@ -491,9 +500,9 @@ def _render_assignments_directory_tab(proj_mgr: Any, use_mock: bool) -> None:
     """Render read-only assignment directory filtered by project and/or employee."""
     st.subheader("Assignment Directory")
     if use_mock:
-        st.caption("[DEMO] Showing in-memory project assignments only.")
+        st.caption("[DEMO] Showing sample project assignments.")
     else:
-        st.caption("Inspect project staffing from `employee_oltp.Assignments` (filtered by project and/or employee).")
+        st.caption("Review project staffing and filter by project or employee.")
 
     try:
         projects_df = proj_mgr.list_projects(limit=200, offset=0)
@@ -559,7 +568,11 @@ def _render_assignments_directory_tab(proj_mgr: Any, use_mock: bool) -> None:
         )
         if col in df.columns
     ]
-    st.dataframe(df[display_cols], use_container_width=True, hide_index=True)
+    st.dataframe(
+        df[display_cols].rename(columns=user_facing_column_name),
+        use_container_width=True,
+        hide_index=True,
+    )
 
 
 def render_page() -> None:
@@ -571,10 +584,12 @@ def render_page() -> None:
     st.caption("Manage projects, schedules, budgets, and validated employee-to-project allocations.")
     render_mode_banner(state)
 
+    if not require_page_access(state, "projects.read", "Project Management"):
+        return
+
     if not state.is_ready or state.project_manager is None or state.employee_manager is None:
         st.info(
-            "Project workflows require initialized managers. Resolve the configuration/connection issue "
-            "or enable `USE_MOCK=1`, then click **Refresh Connection** in the sidebar."
+            "Project management is temporarily unavailable. Please try again or contact an administrator."
         )
         return
 
@@ -586,26 +601,27 @@ def render_page() -> None:
         st.error(f"Unable to load departments: {sanitize_error_message(exc)}")
         departments = []
 
-    tab_dir, tab_create, tab_update, tab_assign, tab_assign_dir = st.tabs(
-        [
-            "Project Directory",
-            "Create Project",
-            "Update Project",
-            "Assign Employee",
-            "Assignment Directory",
-        ]
-    )
-
-    with tab_dir:
-        _render_directory_tab(proj_mgr, departments, state.use_mock)
-    with tab_create:
-        _render_create_tab(proj_mgr, departments, state.use_mock)
-    with tab_update:
-        _render_update_tab(proj_mgr, departments, state.use_mock)
-    with tab_assign:
-        _render_assign_tab(proj_mgr, emp_mgr, state.use_mock)
-    with tab_assign_dir:
-        _render_assignments_directory_tab(proj_mgr, state.use_mock)
+    tab_specs = [
+        ("Project Directory", "projects.read", lambda: _render_directory_tab(
+            proj_mgr, departments, state.use_mock
+        )),
+        ("Create Project", "projects.write", lambda: _render_create_tab(
+            proj_mgr, departments, state.use_mock
+        )),
+        ("Update Project", "projects.write", lambda: _render_update_tab(
+            proj_mgr, departments, state.use_mock
+        )),
+        ("Assign Employee", "projects.write", lambda: _render_assign_tab(
+            proj_mgr, emp_mgr, state.use_mock
+        )),
+        ("Assignment Directory", "projects.read", lambda: _render_assignments_directory_tab(
+            proj_mgr, state.use_mock
+        )),
+    ]
+    visible_tabs = [spec for spec in tab_specs if has_access(state, spec[1])]
+    for tab, (_, _, renderer) in zip(st.tabs([spec[0] for spec in visible_tabs]), visible_tabs):
+        with tab:
+            renderer()
 
 
 render_page()

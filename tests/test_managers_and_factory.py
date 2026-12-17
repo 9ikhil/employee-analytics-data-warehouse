@@ -28,6 +28,7 @@ from src.mocks import (
     MockProjectManager,
     MockReviewManager,
 )
+from auth_support import TEST_ADMIN_USER
 
 
 @pytest.fixture(autouse=True)
@@ -51,7 +52,7 @@ def test_factory_mock_mode_does_not_touch_mysql(monkeypatch: pytest.MonkeyPatch)
     monkeypatch.delenv("DB_PASSWORD", raising=False)
 
     with patch("src.db_manager.mysql.connector.connect") as mock_connect:
-        emp_m, proj_m, rev_m, ana_m = get_managers()
+        emp_m, proj_m, rev_m, ana_m, auth_m = get_managers()
         mock_connect.assert_not_called()
 
     assert isinstance(emp_m, MockEmployeeManager)
@@ -69,7 +70,7 @@ def test_factory_real_mode_shares_singleton_without_class_collision(
     monkeypatch.setenv("DB_USER", "u")
     monkeypatch.setenv("DB_PASSWORD", "p")
 
-    emp_m, proj_m, rev_m, ana_m = get_managers()
+    emp_m, proj_m, rev_m, ana_m, auth_m = get_managers()
     assert isinstance(emp_m, EmployeeManager)
     assert isinstance(proj_m, ProjectManager)
     assert isinstance(rev_m, ReviewManager)
@@ -104,7 +105,7 @@ def test_base_manager_decimal_normalization_and_empty_df() -> None:
 # -----------------------------------------------------------------------------
 def test_employee_manager_dept_change_rollback_on_sql_error() -> None:
     db = _init_dummy_singleton()
-    mgr = EmployeeManager()
+    mgr = EmployeeManager(current_user=TEST_ADMIN_USER)
 
     mock_conn = MagicMock()
     mock_conn.is_connected.return_value = True
@@ -134,7 +135,7 @@ def test_employee_manager_dept_change_rollback_on_sql_error() -> None:
 
 def test_employee_manager_crud_mocked() -> None:
     db = _init_dummy_singleton()
-    mgr = EmployeeManager()
+    mgr = EmployeeManager(current_user=TEST_ADMIN_USER)
 
     emp = Employee(
         first_name="Test",
@@ -161,8 +162,8 @@ def test_employee_manager_crud_mocked() -> None:
 # -----------------------------------------------------------------------------
 def test_project_and_review_manager_validation_and_queries() -> None:
     db = _init_dummy_singleton()
-    proj_mgr = ProjectManager()
-    rev_mgr = ReviewManager()
+    proj_mgr = ProjectManager(current_user=TEST_ADMIN_USER)
+    rev_mgr = ReviewManager(current_user=TEST_ADMIN_USER)
 
     with pytest.raises(ValueError, match="allocation_pct"):
         proj_mgr.assign_employee(1, 2, "Lead", 120.0)
@@ -182,7 +183,7 @@ def test_project_and_review_manager_validation_and_queries() -> None:
 
 def test_analytics_manager_empty_results_and_top_n_validation() -> None:
     db = _init_dummy_singleton()
-    ana_mgr = AnalyticsManager()
+    ana_mgr = AnalyticsManager(current_user=TEST_ADMIN_USER)
 
     with patch.object(db, "execute_query", return_value=[]):
         kpi = ana_mgr.kpi_summary()
@@ -217,7 +218,7 @@ def test_mock_managers_interface_parity_and_demo_labeling() -> None:
         mock_methods = {m for m in dir(mock_cls) if not m.startswith("_")}
         assert real_methods.issubset(mock_methods)
 
-    emp_m, proj_m, rev_m, ana_m = get_managers(use_mock=True)
+    emp_m, proj_m, rev_m, ana_m, _ = get_managers(use_mock=True, current_user=TEST_ADMIN_USER)
     emps = emp_m.list_employees()
     assert not emps.empty
     assert emps["first_name"].iloc[0].startswith("[DEMO]")
@@ -249,7 +250,7 @@ def test_mock_managers_interface_parity_and_demo_labeling() -> None:
 @pytest.mark.skipif(not Path(".env").exists(), reason="Local .env required for live MySQL integration tests")
 def test_live_managers_analytics_and_scd2_roundtrip(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("USE_MOCK", "0")
-    emp_m, proj_m, rev_m, ana_m = get_managers()
+    emp_m, proj_m, rev_m, ana_m, _ = get_managers(current_user=TEST_ADMIN_USER)
 
     # 1. Live AnalyticsManager checks against 100k DWH views
     kpi = ana_m.kpi_summary()

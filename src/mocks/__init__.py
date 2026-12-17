@@ -2,6 +2,7 @@
 
 from src.mocks.mock_managers import (
     MockAnalyticsManager,
+    MockAuthManager,
     MockEmployeeManager,
     MockProjectManager,
     MockReviewManager,
@@ -9,6 +10,7 @@ from src.mocks.mock_managers import (
 
 __all__ = [
     "MockAnalyticsManager",
+    "MockAuthManager",
     "MockEmployeeManager",
     "MockProjectManager",
     "MockReviewManager",

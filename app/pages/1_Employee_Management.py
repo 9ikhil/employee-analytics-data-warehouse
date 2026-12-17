@@ -17,9 +17,12 @@ if str(ROOT_DIR) not in sys.path:
 
 from app.shell import (  # noqa: E402
     initialize_app_state,
+    has_access,
     inject_shell_styles,
+    require_page_access,
     render_mode_banner,
     sanitize_error_message,
+    user_facing_column_name,
 )
 from src.db_manager import DatabaseError  # noqa: E402
 from src.entities.employee import Employee  # noqa: E402
@@ -64,9 +67,9 @@ def _render_directory_tab(emp_mgr: Any, departments: list[dict[str, Any]], use_m
     """Render searchable, department-filtered, paginated employee directory."""
     st.subheader("Employee Directory & Search")
     if use_mock:
-        st.caption("[DEMO] Displaying in-memory demonstration employees only.")
+        st.caption("[DEMO] Showing sample employee profiles.")
     else:
-        st.caption("Showing paginated records from `employee_oltp.Employees` (never fetches all 100k rows at once).")
+        st.caption("Browse employee profiles and contact details.")
 
     dept_ids, dept_labels = _format_department_options(departments)
     dept_filter_options: list[int | None] = [None, *dept_ids]
@@ -113,7 +116,7 @@ def _render_directory_tab(emp_mgr: Any, departments: list[dict[str, Any]], use_m
             st.session_state["emp_dir_page"] = max(1, page_num - 1)
             st.rerun()
     with nav_mid:
-        st.caption(f"Page {page_num} | Showing up to {page_size} rows starting at offset {offset}")
+        st.caption(f"Page {page_num} · Showing up to {page_size} employees")
     with nav_right:
         has_more_guess = len(df) == int(page_size)
         if st.button("Next Page", disabled=not has_more_guess, key="emp_dir_next"):
@@ -124,7 +127,11 @@ def _render_directory_tab(emp_mgr: Any, departments: list[dict[str, Any]], use_m
         st.info("No employees match the current search or department filter.")
         return
 
-    st.dataframe(df, use_container_width=True, hide_index=True)
+    st.dataframe(
+        df.rename(columns=user_facing_column_name),
+        use_container_width=True,
+        hide_index=True,
+    )
 
     with st.expander("Inspect Full Employee Profile"):
         listed_ids = [int(x) for x in df["employee_id"].tolist()]
@@ -136,23 +143,27 @@ def _render_directory_tab(emp_mgr: Any, departments: list[dict[str, Any]], use_m
             detail = None
         if detail:
             safe_detail = {
-                k: (
+                user_facing_column_name(k): (
                     float(v)
                     if isinstance(v, Decimal)
                     else (v.isoformat() if isinstance(v, (date, datetime)) else v)
                 )
                 for k, v in detail.items()
             }
-            st.json(safe_detail)
+            st.dataframe(
+                pd.DataFrame([safe_detail]),
+                use_container_width=True,
+                hide_index=True,
+            )
 
 
 def _render_onboarding_tab(emp_mgr: Any, departments: list[dict[str, Any]], use_mock: bool) -> None:
     """Render validated employee onboarding form backed by EmployeeManager.add_employee()."""
     st.subheader("Onboard New Employee")
     if use_mock:
-        st.caption("[DEMO] New employees are stored in memory for this session only (not written to MySQL).")
+        st.caption("[DEMO] New employees are temporary sample data.")
     else:
-        st.caption("Inserts a validated employee into `employee_oltp.Employees` and initializes their SCD2 version.")
+        st.caption("Add a new employee to your organization.")
 
     if not departments:
         st.warning("No departments found. Cannot onboard employees without a valid department.")
@@ -229,16 +240,14 @@ def _render_onboarding_tab(emp_mgr: Any, departments: list[dict[str, Any]], use_
         )
         new_id = emp_mgr.add_employee(employee, sync_dwh=True)
         if use_mock:
-            st.success(f"[DEMO] Employee added to demonstration store with Employee ID {new_id} (not persisted to MySQL).")
+            st.success(f"[DEMO] Employee {new_id} added. Changes are temporary.")
         else:
-            st.success(
-                f"Employee onboarded in OLTP (`employee_id={new_id}`) and initial SCD2 row synced to `Dim_Employee`."
-            )
+            st.success(f"Employee {new_id} onboarded successfully.")
     except SCD2SyncError as exc:
-        st.success(f"OLTP Insert Succeeded: Employee ID {exc.employee_id} was saved to `employee_oltp.Employees`.")
+        st.success(f"Employee {exc.employee_id} was added.")
         st.error(
-            f"DWH SCD2 Sync Failed: {sanitize_error_message(exc)}. "
-            "The OLTP employee remains saved; re-sync the dimension before analytics use."
+            "The employee was saved, but their career history could not be updated. "
+            "Please contact an administrator."
         )
     except (ValueError, TypeError, DatabaseError) as exc:
         st.error(f"Could not onboard employee: {sanitize_error_message(exc)}")
@@ -251,7 +260,7 @@ def _render_update_tab(emp_mgr: Any, use_mock: bool) -> None:
     st.subheader("Update Employee Attributes")
     st.caption(
         "Employee ID is read-only. Department transfers (and coordinated role/salary history updates) "
-        "must be performed in the **Department & SCD2 History** tab."
+        "must be performed in the **Department & Career History** tab."
     )
 
     default_id = int(st.session_state.get("emp_update_loaded_id") or (9001 if use_mock else 1))
@@ -410,17 +419,14 @@ def _render_update_tab(emp_mgr: Any, use_mock: bool) -> None:
         if not updated:
             st.info("No attribute changes were detected.")
         elif use_mock:
-            st.success(f"[DEMO] Updated Employee ID {emp['employee_id']} in demonstration store (not persisted to MySQL).")
+            st.success(f"[DEMO] Employee {emp['employee_id']} updated. Changes are temporary.")
         else:
-            st.success(
-                f"Updated Employee ID {emp['employee_id']} in `employee_oltp.Employees` "
-                "(and synchronized SCD2 if tracked attributes changed)."
-            )
+            st.success(f"Employee {emp['employee_id']} updated successfully.")
     except SCD2SyncError as exc:
-        st.success(f"OLTP Update Succeeded: Employee ID {exc.employee_id} updates were committed to OLTP.")
+        st.success(f"Employee {exc.employee_id} was updated.")
         st.error(
-            f"DWH SCD2 Sync Failed: {sanitize_error_message(exc)}. "
-            "OLTP changes remain saved, but `Dim_Employee` is not yet updated."
+            "The employee details were saved, but their career history could not be updated. "
+            "Please contact an administrator."
         )
     except (ValueError, TypeError, DatabaseError) as exc:
         st.error(f"Could not update employee: {sanitize_error_message(exc)}")
@@ -434,12 +440,10 @@ def _render_department_and_scd2_tab(
     use_mock: bool,
 ) -> None:
     """Render dedicated department transfer workflow and Dim_Employee SCD2 history viewer."""
-    st.subheader("Department Transfer & SCD Type 2 History")
+    st.subheader("Department Transfer & Career History")
     st.info(
-        "Recording a department change preserves the employee's previous supported state "
-        "(`department_id`, `job_role`, `job_level`, `monthly_income`, `effective_date`) in "
-        "`employee_oltp.Employee_History`, updates `employee_oltp.Employees`, and invokes "
-        "`sp_scd2_dim_employee_single` to maintain `employee_dwh.Dim_Employee`.",
+        "Department, role, level, and salary changes are recorded with their effective date "
+        "so you can review an employee's career history over time.",
         icon="ℹ️",
     )
 
@@ -529,53 +533,63 @@ def _render_department_and_scd2_tab(
                     st.info("No department, role, level, or salary change was submitted.")
                 elif use_mock:
                     st.success(
-                        f"[DEMO] In-memory OLTP history and employee updated for Employee ID {emp['employee_id']} "
-                        "(not persisted to MySQL)."
+                        f"[DEMO] Employee {emp['employee_id']} updated. Changes are temporary."
                     )
-                    st.success("[DEMO] In-memory SCD Type 2 timeline updated.")
+                    st.success("[DEMO] Career history updated.")
                 else:
                     if result.oltp_committed:
                         st.success(
-                            "OLTP Update Succeeded (Committed): Previous career state recorded in "
-                            "`employee_oltp.Employee_History` and `employee_oltp.Employees` updated."
+                            f"Employee {emp['employee_id']} updated. Previous details are saved in career history."
                         )
                     if result.dwh_synced:
-                        st.success(
-                            "DWH Synchronization Succeeded: `employee_dwh.Dim_Employee` updated via "
-                            "`sp_scd2_dim_employee_single`."
-                        )
+                        st.success("Career history updated.")
                     else:
-                        safe_err = sanitize_error_message(RuntimeError(result.error_message or "Unknown DWH error"))
                         st.error(
-                            f"DWH Synchronization Failed: `sp_scd2_dim_employee_single` raised an error ({safe_err}). "
-                            "Note: the OLTP Employee_History and Employees change remains committed."
+                            "Employee details were saved, but career history could not be updated. "
+                            "Please contact an administrator."
                         )
             except (ValueError, TypeError, DatabaseError) as exc:
-                st.error(
-                    f"OLTP Department Change Failed (Rolled Back): {sanitize_error_message(exc)}"
-                )
+                st.error(f"Could not update employee career history: {sanitize_error_message(exc)}")
             except Exception as exc:
                 st.error(
                     f"Unexpected error during department change: {sanitize_error_message(exc)}"
                 )
 
     st.divider()
-    st.subheader(f"SCD Type 2 Dimension History (`Dim_Employee` — Employee ID {active_id})")
+    st.subheader(f"Career History — Employee {active_id}")
     st.caption(
-        "Historical versions (`is_current = 0`) retain `NULL` for attrition and overtime because "
-        "`Employee_History` does not store historical attrition/overtime values."
+        "Review past and current department, role, and compensation details. Some historical profile details "
+        "may not be available."
     )
     try:
         scd_df = emp_mgr.get_employee_scd_history(active_id)
     except Exception as exc:
-        st.error(f"Failed to retrieve SCD2 history: {sanitize_error_message(exc)}")
+        st.error(f"Could not load career history: {sanitize_error_message(exc)}")
         return
 
     if scd_df.empty:
-        st.info(f"No SCD Type 2 versions found in `Dim_Employee` for Employee ID {active_id}.")
+        st.info(f"No career history was found for employee {active_id}.")
         return
 
-    st.dataframe(scd_df, use_container_width=True, hide_index=True)
+    history_df = scd_df.drop(
+        columns=["employee_key", "department_id", "is_current", "snapshot_source_note"],
+        errors="ignore",
+    ).rename(
+        columns={
+            "employee_id": "Employee ID",
+            "full_name": "Employee",
+            "version_number": "Version",
+            "department_name": "Department",
+            "job_role": "Job Role",
+            "job_level": "Job Level",
+            "monthly_income": "Monthly Income",
+            "attrition": "Attrition",
+            "overtime": "Overtime",
+            "start_date": "Effective From",
+            "end_date": "Effective Until",
+        }
+    )
+    st.dataframe(history_df, use_container_width=True, hide_index=True)
 
 
 def render_page() -> None:
@@ -584,13 +598,15 @@ def render_page() -> None:
     state = initialize_app_state()
 
     st.title("👤 Employee Management")
-    st.caption("Onboard employees, search the directory, update profiles, and manage SCD Type 2 department transfers.")
+    st.caption("Onboard employees, update profiles, transfer departments, and review career history.")
     render_mode_banner(state)
+
+    if not require_page_access(state, "employees.directory.read", "Employee Management"):
+        return
 
     if not state.is_ready or state.employee_manager is None:
         st.info(
-            "Employee workflows require initialized managers. Resolve the configuration/connection issue "
-            "or enable `USE_MOCK=1`, then click **Refresh Connection** in the sidebar."
+            "Employee management is temporarily unavailable. Please try again or contact an administrator."
         )
         return
 
@@ -601,23 +617,22 @@ def render_page() -> None:
         st.error(f"Unable to load departments: {sanitize_error_message(exc)}")
         departments = []
 
-    tab_dir, tab_onboard, tab_update, tab_dept = st.tabs(
-        [
-            "Directory & Search",
-            "Onboard Employee",
-            "Update Employee",
-            "Department & SCD2 History",
-        ]
-    )
-
-    with tab_dir:
-        _render_directory_tab(emp_mgr, departments, state.use_mock)
-    with tab_onboard:
-        _render_onboarding_tab(emp_mgr, departments, state.use_mock)
-    with tab_update:
-        _render_update_tab(emp_mgr, state.use_mock)
-    with tab_dept:
-        _render_department_and_scd2_tab(emp_mgr, departments, state.use_mock)
+    tab_specs = [
+        ("Directory & Search", "employees.directory.read", lambda: _render_directory_tab(
+            emp_mgr, departments, state.use_mock
+        )),
+        ("Onboard Employee", "employees.write", lambda: _render_onboarding_tab(
+            emp_mgr, departments, state.use_mock
+        )),
+        ("Update Employee", "employees.write", lambda: _render_update_tab(emp_mgr, state.use_mock)),
+        ("Department & Career History", "employees.write", lambda: _render_department_and_scd2_tab(
+            emp_mgr, departments, state.use_mock
+        )),
+    ]
+    visible_tabs = [spec for spec in tab_specs if has_access(state, spec[1])]
+    for tab, (_, _, renderer) in zip(st.tabs([spec[0] for spec in visible_tabs]), visible_tabs):
+        with tab:
+            renderer()
 
 
 render_page()

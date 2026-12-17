@@ -7,11 +7,13 @@ from typing import Any
 import pandas as pd
 
 from src.managers.base_manager import BaseManager
+from src.permissions import requires_permission
 
 
 class AnalyticsManager(BaseManager):
     """Read-only analytical query manager backed by verified SQL views in employee_dwh."""
 
+    @requires_permission("analytics.kpi")
     def kpi_summary(self) -> dict[str, Any]:
         """Return global workforce and review KPIs from vw_kpi_summary."""
         row = self.fetch_one(
@@ -40,6 +42,7 @@ class AnalyticsManager(BaseManager):
             "active_projects": int(row["active_projects"] or 0),
         }
 
+    @requires_permission("analytics.full")
     def yoy_performance_trend(self, department: str | None = None) -> pd.DataFrame:
         """Return year-over-year performance ratings & counts from vw_yoy_performance_trend."""
         cols = (
@@ -62,6 +65,7 @@ class AnalyticsManager(BaseManager):
         sql += " ORDER BY year ASC, department_name ASC"
         return self.fetch_df(sql, params, schema="dwh", columns=cols)
 
+    @requires_permission("analytics.full")
     def top_performers_by_department(
         self,
         top_n: int = 3,
@@ -109,6 +113,7 @@ class AnalyticsManager(BaseManager):
             params.extend([int(limit), int(offset)])
         return self.fetch_df(sql, tuple(params), schema="dwh", columns=cols)
 
+    @requires_permission("analytics.full")
     def top_performers_summary(
         self,
         top_n: int = 3,
@@ -134,6 +139,7 @@ class AnalyticsManager(BaseManager):
             "rank_counts": rank_counts,
         }
 
+    @requires_permission("analytics.full")
     def attrition_risk_by_department(self) -> pd.DataFrame:
         """Return observed department attrition, overtime, and satisfaction metrics.
 
@@ -161,6 +167,7 @@ class AnalyticsManager(BaseManager):
         """
         return self.fetch_df(sql, schema="dwh", columns=cols)
 
+    @requires_permission("analytics.project")
     def project_bottlenecks(self) -> pd.DataFrame:
         """Return project workload, allocation, and review-coverage metrics."""
         cols = (
@@ -184,6 +191,7 @@ class AnalyticsManager(BaseManager):
         """
         return self.fetch_df(sql, schema="dwh", columns=cols)
 
+    @requires_permission("analytics.scd")
     def employee_scd_history(self, employee_id: int) -> pd.DataFrame:
         """Return all chronological SCD Type 2 versions for ``employee_id``."""
         cols = (
