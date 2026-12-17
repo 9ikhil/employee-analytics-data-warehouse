@@ -13,6 +13,7 @@ from app import shell
 from src.config import ConfigurationError, DatabaseConfig, load_config
 from src.db_manager import DatabaseConnection
 from src.entities.employee import Employee
+from auth_support import TEST_ADMIN_USER, bind_test_user, login_demo
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 APP_ENTRY = str(ROOT_DIR / "app" / "streamlit_app.py")
@@ -25,7 +26,7 @@ def test_project_manager_search_and_employee_assignment_filter_sql() -> None:
     )
     from src.managers.project_manager import ProjectManager
 
-    mgr = ProjectManager()
+    mgr = ProjectManager(current_user=TEST_ADMIN_USER)
     with patch.object(db, "execute_query", return_value=[]) as mock_q:
         mgr.list_projects(department_id=2, status="Active", limit=25, offset=0, search="Bio")
         sql_proj = mock_q.call_args.args[0]
@@ -47,12 +48,15 @@ def test_project_ui_directory_create_and_update_mock(monkeypatch: pytest.MonkeyP
     monkeypatch.setattr(shell, "should_use_mock", lambda: True)
     at = AppTest.from_file(APP_ENTRY, default_timeout=20)
     at.run()
+    login_demo(at)
     at.switch_page("pages/2_Project_Management.py").run()
 
     assert not at.exception
     assert not at.error
     # Project Directory (at.dataframe[0]) starts with 3 [DEMO] projects
     assert len(at.dataframe[0].value) == 3
+    assert "Project ID" in at.dataframe[0].value.columns
+    assert all("_" not in column for column in at.dataframe[0].value.columns)
 
     # Search and filter empty state
     at.text_input(key="proj_dir_search").set_value("NoSuchProjectXYZ").run()
@@ -73,14 +77,14 @@ def test_project_ui_directory_create_and_update_mock(monkeypatch: pytest.MonkeyP
     next(b for b in at.button if b.label == "Create Project").click().run()
 
     assert not at.exception
-    assert any("Project ID 904" in str(s.value) and "not persisted to MySQL" in str(s.value) for s in at.success)
+    assert any("Project 904 created" in str(s.value) and "temporary" in str(s.value) for s in at.success)
 
     # Verify read-only Project ID on Update Project form and update budget/name
     assert at.text_input(key="upd_proj_ro_id_901").disabled is True
     at.number_input(key="upd_proj_budget_901").set_value(275000.0)
     next(b for b in at.button if b.label == "Save Project Updates").click().run()
     assert not at.exception
-    assert any("Updated Project ID 901" in str(s.value) for s in at.success)
+    assert any("Project 901 updated" in str(s.value) for s in at.success)
     proj_mgr = at.session_state[shell.SESSION_STATE_KEY].project_manager
     assert float(proj_mgr.get_project(901)["budget"]) == pytest.approx(275000.0)
 
@@ -89,6 +93,7 @@ def test_project_ui_assignment_warning_validation_and_directory_mock(monkeypatch
     monkeypatch.setattr(shell, "should_use_mock", lambda: True)
     at = AppTest.from_file(APP_ENTRY, default_timeout=20)
     at.run()
+    login_demo(at)
     at.switch_page("pages/2_Project_Management.py").run()
 
     # Employee 9001 initially has 75% allocation on Project 901 (BioSensor Analytics)
@@ -104,7 +109,12 @@ def test_project_ui_assignment_warning_validation_and_directory_mock(monkeypatch
     # Confirm >100% warning does NOT block valid submission on Project 902
     at.button(key="assign_submit_btn").click().run()
     assert not at.exception
-    assert any("Assignment created" in str(s.value) and "Project ID 902" in str(s.value) for s in at.success)
+    assert any(
+        "Assignment created" in str(s.value)
+        and "Project ID 902" in str(s.value)
+        and "temporary" in str(s.value)
+        for s in at.success
+    )
 
     # Attempting to assign Employee 9001 to Completed Project 903 -> rejected by manager
     at.selectbox(key="assign_proj_id").set_value(903)
@@ -126,11 +136,11 @@ def test_project_ui_assignment_warning_validation_and_directory_mock(monkeypatch
     assert not at.exception
     # Last dataframe is Assignment Directory
     assign_dir_df = at.dataframe[-1].value
-    assert set(assign_dir_df["project_id"].tolist()) == {901, 902}
+    assert set(assign_dir_df["Project ID"].tolist()) == {901, 902}
 
     # Filter Assignment directory specifically to Project 902
     at.selectbox(key="assign_dir_proj").set_value(902).run()
-    assert set(at.dataframe[-1].value["project_id"].tolist()) == {902}
+    assert set(at.dataframe[-1].value["Project ID"].tolist()) == {902}
 
 
 def test_live_project_ui_and_isolated_cleanup(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -150,6 +160,7 @@ def test_live_project_ui_and_isolated_cleanup(monkeypatch: pytest.MonkeyPatch) -
     proj_mgr = None
     try:
         at.run()
+        bind_test_user(at)
         at.switch_page("pages/2_Project_Management.py").run()
         assert not at.exception
         assert not at.error

@@ -13,6 +13,7 @@ from src.db_manager import DatabaseConnection
 from src.entities import Employee, Project, Review
 from src.factory import get_managers
 from src.managers import ProjectManager, ReviewManager
+from auth_support import TEST_ADMIN_USER
 
 
 @pytest.fixture(autouse=True)
@@ -50,7 +51,7 @@ def _mock_assign_db(
 # -----------------------------------------------------------------------------
 def test_assign_employee_valid_and_non_overlapping_allowed() -> None:
     db = _init_dummy_db()
-    mgr = ProjectManager()
+    mgr = ProjectManager(current_user=TEST_ADMIN_USER)
     emp = {"employee_id": 10, "hire_date": date(2023, 1, 1)}
     proj = {"project_id": 2, "start_date": date(2024, 1, 1), "end_date": date(2026, 12, 31), "status": "Active"}
     existing = [{"assignment_id": 1, "assigned_date": date(2024, 1, 1), "end_date": date(2024, 6, 30)}]
@@ -85,7 +86,7 @@ def test_assign_employee_rejects_invalid_and_overlapping_cases(
     emp_row, proj_row, existing, start, end, err_match
 ) -> None:
     db = _init_dummy_db()
-    mgr = ProjectManager()
+    mgr = ProjectManager(current_user=TEST_ADMIN_USER)
     ctx, conn, _ = _mock_assign_db(db, emp_row, proj_row, existing)
     with ctx:
         with pytest.raises(ValueError, match=err_match):
@@ -96,7 +97,7 @@ def test_assign_employee_rejects_invalid_and_overlapping_cases(
 
 def test_assign_employee_prior_closed_vs_open_existing_allowed() -> None:
     db = _init_dummy_db()
-    mgr = ProjectManager()
+    mgr = ProjectManager(current_user=TEST_ADMIN_USER)
     emp = {"employee_id": 1, "hire_date": date(2020, 1, 1)}
     proj = {"project_id": 2, "start_date": date(2024, 1, 1), "end_date": None, "status": "Active"}
     # Existing open-ended assignment starts 2025-01-01; non-overlapping past interval ends 2024-12-31
@@ -116,7 +117,7 @@ def test_assign_employee_prior_closed_vs_open_existing_allowed() -> None:
 # -----------------------------------------------------------------------------
 def test_review_manager_submit_and_update_date_validation() -> None:
     db = _init_dummy_db()
-    mgr = ReviewManager()
+    mgr = ReviewManager(current_user=TEST_ADMIN_USER)
     emp_row = {"employee_id": 10, "hire_date": date(2022, 6, 15)}
 
     # Valid submit
@@ -176,7 +177,7 @@ def test_review_manager_submit_and_update_date_validation() -> None:
 # Mock manager parity tests (no DB touch)
 # -----------------------------------------------------------------------------
 def test_mock_managers_enforce_assignment_and_review_validation_parity() -> None:
-    emp_m, proj_m, rev_m, _ = get_managers(use_mock=True)
+    emp_m, proj_m, rev_m, _, _ = get_managers(use_mock=True, current_user=TEST_ADMIN_USER)
 
     # Mock assignment validations
     with pytest.raises(ValueError, match="nonexistent employee"):
@@ -217,7 +218,7 @@ def test_mock_managers_enforce_assignment_and_review_validation_parity() -> None
 @pytest.mark.skipif(not Path(".env").exists(), reason="Local .env required for live MySQL verification")
 def test_live_isolated_assignment_and_review_validation(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("USE_MOCK", "0")
-    emp_m, proj_m, rev_m, _ = get_managers()
+    emp_m, proj_m, rev_m, _, _ = get_managers(current_user=TEST_ADMIN_USER)
 
     temp_emp_id: int | None = None
     temp_proj_id: int | None = None

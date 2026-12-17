@@ -22,6 +22,7 @@ from src.export_utils import (
     sanitize_csv_cell,
 )
 from src.mocks.mock_managers import MockAnalyticsManager, MockEmployeeManager
+from auth_support import TEST_ADMIN_USER
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 APP_ENTRY = str(ROOT_DIR / "app" / "streamlit_app.py")
@@ -214,6 +215,7 @@ def test_dashboard_ui_download_buttons_reuse_cached_data_without_extra_queries(
         review_manager=MagicMock(),
         analytics_manager=mock_ana,
     )
+    demo_state.bind_authenticated_user(TEST_ADMIN_USER)
 
     import streamlit as st
 
@@ -264,7 +266,7 @@ def test_dashboard_ui_download_buttons_reuse_cached_data_without_extra_queries(
         "Export Current Page CSV",
         "Export Attrition CSV",
         "Export Bottlenecks CSV",
-        "Export Employee SCD2 CSV",
+        "Export Career History CSV",
     }
     assert expected_labels.issubset(labels.keys())
     assert expected_labels.issubset(captured_downloads.keys())
@@ -274,6 +276,7 @@ def test_dashboard_ui_download_buttons_reuse_cached_data_without_extra_queries(
     assert isinstance(top_payload, bytes)
     top_csv = pd.read_csv(io.BytesIO(top_payload))
     assert len(top_csv) == 25
+    assert {"Department", "Employee ID", "Employee", "Performance Rank"}.issubset(top_csv.columns)
 
     # Other CSV payloads parse cleanly and match filenames/MIME types
     assert captured_downloads["Export YoY CSV"]["mime"] == "text/csv"
@@ -288,9 +291,9 @@ def test_dashboard_ui_download_buttons_reuse_cached_data_without_extra_queries(
     assert "[DEMO] Mock Mode" in summary_text
     assert "Workforce & Review KPI Overview" in summary_text
 
-    # When SCD2 history is empty, Export Employee SCD2 CSV button is omitted cleanly
+    # When career history is empty, its export button is omitted cleanly
     at.text_input(key="dash_scd_emp_id").set_value("999999").run()
     assert not at.exception
     labels_after_empty_scd = {btn.label for btn in at.get("download_button")}
-    assert "Export Employee SCD2 CSV" not in labels_after_empty_scd
+    assert "Export Career History CSV" not in labels_after_empty_scd
     assert "Download Executive Summary" in labels_after_empty_scd

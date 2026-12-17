@@ -12,6 +12,7 @@ import pandas as pd
 from src.db_manager import DatabaseError
 from src.entities.employee import Employee
 from src.managers.base_manager import BaseManager
+from src.permissions import requires_any_permission, requires_permission
 
 logger = logging.getLogger(__name__)
 
@@ -65,6 +66,7 @@ _SCD2_DIRECT_FIELDS: frozenset[str] = frozenset(
 class EmployeeManager(BaseManager):
     """Data access manager for employee_oltp.Employees and SCD2 sync."""
 
+    @requires_permission("employees.write")
     def add_employee(self, emp: Employee, sync_dwh: bool = True) -> int:
         """Validate and insert a new employee into OLTP, returning employee_id."""
         emp.validate()
@@ -117,6 +119,7 @@ class EmployeeManager(BaseManager):
         logger.info("Added employee_id=%d (%s)", employee_id, emp.full_name)
         return employee_id
 
+    @requires_permission("employees.profile.read")
     def get_employee(self, employee_id: int) -> dict[str, Any] | None:
         """Fetch a single employee record joined with department_name."""
         sql = """
@@ -132,6 +135,37 @@ class EmployeeManager(BaseManager):
         """
         return self.fetch_one(sql, (int(employee_id),), schema="oltp")
 
+    @requires_permission("projects.write")
+    def get_employee_assignment_profile(self, employee_id: int) -> dict[str, Any] | None:
+        """Return only the employee fields needed for assignment validation."""
+        return self.fetch_one(
+            """
+            SELECT e.employee_id, e.first_name, e.last_name, e.job_role,
+                   e.hire_date, e.department_id, d.department_name
+            FROM Employees e
+            INNER JOIN Departments d ON d.department_id = e.department_id
+            WHERE e.employee_id = %s
+            """,
+            (int(employee_id),),
+            schema="oltp",
+        )
+
+    @requires_permission("reviews.submit")
+    def get_employee_review_profile(self, employee_id: int) -> dict[str, Any] | None:
+        """Return only the employee fields needed when submitting a review."""
+        return self.fetch_one(
+            """
+            SELECT e.employee_id, e.first_name, e.last_name,
+                   e.hire_date, e.department_id, d.department_name
+            FROM Employees e
+            INNER JOIN Departments d ON d.department_id = e.department_id
+            WHERE e.employee_id = %s
+            """,
+            (int(employee_id),),
+            schema="oltp",
+        )
+
+    @requires_permission("employees.directory.read")
     def list_employees(
         self,
         department_id: int | None = None,
@@ -187,6 +221,7 @@ class EmployeeManager(BaseManager):
         params.extend([int(limit), int(offset)])
         return self.fetch_df(base_sql, tuple(params), schema="oltp", columns=cols)
 
+    @requires_permission("employees.write")
     def update_employee(self, employee_id: int, sync_dwh: bool = True, **fields: Any) -> bool:
         """Update permitted OLTP fields; records history and syncs SCD2 when tracked fields change."""
         if not fields:
@@ -290,6 +325,7 @@ class EmployeeManager(BaseManager):
         return_details: Literal[True],
     ) -> DepartmentChangeResult: ...
 
+    @requires_permission("employees.write")
     def update_employee_department(
         self,
         employee_id: int,
@@ -398,6 +434,7 @@ class EmployeeManager(BaseManager):
         logger.info("Updated department/role/salary for employee_id=%d and synced SCD2", employee_id)
         return DepartmentChangeResult(True, True, True) if return_details else True
 
+    @requires_permission("employees.write")
     def delete_employee(self, employee_id: int) -> bool:
         """Delete an employee from OLTP by ID, returning True if a row was removed."""
         self.execute_write(
@@ -407,6 +444,7 @@ class EmployeeManager(BaseManager):
         )
         return self.last_rowcount > 0
 
+    @requires_any_permission("employees.directory.read", "analytics.full")
     def list_departments(self) -> list[dict[str, Any]]:
         """Return all OLTP departments sorted by department_id."""
         return self.fetch_all(
@@ -414,6 +452,7 @@ class EmployeeManager(BaseManager):
             schema="oltp",
         )
 
+    @requires_any_permission("employees.scd.read", "analytics.scd")
     def get_employee_scd_history(self, employee_id: int) -> pd.DataFrame:
         """Retrieve chronological SCD Type 2 versions for an employee from the DWH view."""
         cols = (

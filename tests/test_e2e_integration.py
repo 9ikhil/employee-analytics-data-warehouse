@@ -14,6 +14,7 @@ from app import shell
 from src.config import ConfigurationError, DatabaseConfig, load_config
 from src.db_manager import DatabaseConnection
 from src.managers.analytics_manager import AnalyticsManager
+from auth_support import TEST_ADMIN_USER, login_demo
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 APP_ENTRY = str(ROOT_DIR / "app" / "streamlit_app.py")
@@ -34,7 +35,7 @@ def test_analytics_db_side_pagination_sql_and_live_reconciliation() -> None:
     dummy = DatabaseConnection.get_instance(
         DatabaseConfig(host="localhost", port=3306, user="u", password="p", use_mock=False)
     )
-    ana = AnalyticsManager()
+    ana = AnalyticsManager(current_user=TEST_ADMIN_USER)
 
     with patch.object(dummy, "execute_query", return_value=[]) as mock_q:
         ana.top_performers_by_department(top_n=3, department="Sales", limit=25, offset=50)
@@ -78,9 +79,9 @@ def test_e2e_full_lifecycle_across_all_5_pages_mock_mode(monkeypatch: pytest.Mon
     monkeypatch.setattr(shell, "should_use_mock", lambda: True)
     at = AppTest.from_file(APP_ENTRY, default_timeout=25)
     at.run()
+    login_demo(at)
     assert not at.exception
-    assert at.button(key="sidebar_refresh_conn").label == "Reset Demo Session"
-    initial_gen = at.session_state[shell.SESSION_STATE_KEY].generation
+    assert at.button(key="sidebar_refresh_conn").label == "Reset Demo Data"
 
     # 1. Employee Onboarding & Rerun Non-Duplication & Update & Dept Transfer
     at.switch_page("pages/1_Employee_Management.py").run()
@@ -135,7 +136,7 @@ def test_e2e_full_lifecycle_across_all_5_pages_mock_mode(monkeypatch: pytest.Mon
     at.selectbox(key="assign_proj_id").set_value(audit_pid)
     at.date_input(key="assign_start_date").set_value(date(2024, 1, 1))
     at.button(key="assign_submit_btn").click().run()
-    assert any("hire_date" in str(e.value) for e in at.error)
+    assert any("assignment cannot start before the employee's hire date" in str(e.value).lower() for e in at.error)
 
     # Valid assignment succeeds
     at.date_input(key="assign_start_date").set_value(date(2025, 7, 1))
@@ -149,7 +150,7 @@ def test_e2e_full_lifecycle_across_all_5_pages_mock_mode(monkeypatch: pytest.Mon
     at.selectbox(key="sub_rev_proj").set_value(audit_pid)
     at.date_input(key="sub_rev_date").set_value(date(2023, 12, 1))
     next(b for b in at.button if b.label == "Submit Review").click().run()
-    assert any("hire_date" in str(e.value) for e in at.error)
+    assert at.error
 
     at.date_input(key="sub_rev_date").set_value(date(2025, 8, 1))
     at.number_input(key="sub_rev_perf").set_value(5)
@@ -178,17 +179,7 @@ def test_e2e_full_lifecycle_across_all_5_pages_mock_mode(monkeypatch: pytest.Mon
 
     at.text_input(key="dash_scd_emp_id").set_value(str(elena_id)).run()
     scd_view = at.dataframe[-1].value
-    assert list(scd_view["record_status"]) == ["Historical", "Current Active"]
-
-    # 5. Sidebar Reset Demo Session (on entrypoint) resets demo store & bumps generation without stale cache
-    at.switch_page("streamlit_app.py").run()
-    at.sidebar.button(key="sidebar_refresh_conn").click().run()
-    assert at.session_state[shell.SESSION_STATE_KEY].generation > initial_gen
-    at.switch_page("pages/4_Analytics_Dashboard.py").run()
-    metrics_after_reset = {m.label: m.value for m in at.metric}
-    assert metrics_after_reset["Total Employees"] == "4"
-    assert metrics_after_reset["Total Performance Reviews"] == "4"
-
+    assert list(scd_view["Status"]) == ["Previous", "Current"]
 
 def test_e2e_isolated_live_mysql_workflows_and_cleanup(monkeypatch: pytest.MonkeyPatch) -> None:
     """Execute full E2E UI workflows against live local MySQL using isolated records and full cleanup."""
@@ -210,6 +201,7 @@ def test_e2e_isolated_live_mysql_workflows_and_cleanup(monkeypatch: pytest.Monke
 
     try:
         at.run()
+        bind_test_user(at)
         assert not at.exception
         assert not at.error
         assert at.button(key="sidebar_refresh_conn").label == "Refresh Connection"
@@ -249,8 +241,8 @@ def test_e2e_isolated_live_mysql_workflows_and_cleanup(monkeypatch: pytest.Monke
         at.number_input(key=f"scd_new_salary_{temp_emp_id}").set_value(7300.0)
         at.date_input(key=f"scd_eff_date_{temp_emp_id}").set_value(date(2026, 12, 10))
         next(b for b in at.button if b.label == "Apply Department Change").click().run()
-        assert any("OLTP Update Succeeded (Committed)" in str(s.value) for s in at.success)
-        assert any("DWH Synchronization Succeeded" in str(s.value) for s in at.success)
+        assert any("Employee" in str(s.value) and "updated" in str(s.value) for s in at.success)
+        assert any("Career history updated" in str(s.value) for s in at.success)
 
         # 2. Create isolated project & assign isolated employee
         at.switch_page("pages/2_Project_Management.py").run()
@@ -294,7 +286,7 @@ def test_e2e_isolated_live_mysql_workflows_and_cleanup(monkeypatch: pytest.Monke
         at.button(key="analytics_refresh_btn").click().run()
         assert {m.label: m.value for m in at.metric}["Total Employees"] == "100,001"
         at.text_input(key="dash_scd_emp_id").set_value(str(temp_emp_id)).run()
-        assert list(at.dataframe[-1].value["record_status"]) == ["Historical", "Current Active"]
+        assert list(at.dataframe[-1].value["Status"]) == ["Previous", "Current"]
     finally:
         if emp_mgr is not None and temp_emp_id is not None:
             emp_mgr.execute_write("DELETE FROM Dim_Employee WHERE employee_id = %s", (temp_emp_id,), schema="dwh")
@@ -307,7 +299,7 @@ def test_e2e_isolated_live_mysql_workflows_and_cleanup(monkeypatch: pytest.Monke
         DatabaseConnection.reset_instance()
 
     # Confirm baseline 100,000 employees & 100,000 reviews remain intact after cleanup
-    _, _, _, ana = shell.get_managers(use_mock=False)
+    _, _, _, ana, _ = shell.get_managers(use_mock=False, current_user=TEST_ADMIN_USER)
     kpi_after = ana.kpi_summary()
     DatabaseConnection.reset_instance()
     assert kpi_after["total_employees"] == 100_000

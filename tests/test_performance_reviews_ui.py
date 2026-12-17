@@ -16,6 +16,7 @@ from src.entities.employee import Employee
 from src.entities.review import Review
 from src.factory import get_managers
 from src.managers.review_manager import ReviewManager
+from auth_support import TEST_ADMIN_USER, bind_test_user, login_demo
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 APP_ENTRY = str(ROOT_DIR / "app" / "streamlit_app.py")
@@ -26,7 +27,7 @@ def test_review_manager_date_filter_sql_and_mock_project_validation() -> None:
     db = DatabaseConnection.get_instance(
         DatabaseConfig(host="localhost", port=3306, user="u", password="p", use_mock=False)
     )
-    mgr = ReviewManager()
+    mgr = ReviewManager(current_user=TEST_ADMIN_USER)
     with patch.object(db, "execute_query", return_value=[]) as mock_q:
         mgr.list_reviews(
             employee_id=35,
@@ -60,7 +61,7 @@ def test_review_manager_date_filter_sql_and_mock_project_validation() -> None:
             Review(*bad_args)
 
     # MockReviewManager validates optional project_id existence consistently
-    _, _, mock_rev_mgr, _ = get_managers(use_mock=True)
+    _, _, mock_rev_mgr, _, _ = get_managers(use_mock=True, current_user=TEST_ADMIN_USER)
     with pytest.raises(ValueError, match="nonexistent project_id"):
         mock_rev_mgr.submit_review(Review(9001, "2024-06-01", 4, 3, 3, 3, project_id=999999))
     with pytest.raises(ValueError, match="nonexistent project_id"):
@@ -71,28 +72,31 @@ def test_review_ui_directory_pagination_and_filters_mock(monkeypatch: pytest.Mon
     monkeypatch.setattr(shell, "should_use_mock", lambda: True)
     at = AppTest.from_file(APP_ENTRY, default_timeout=20)
     at.run()
+    login_demo(at)
     at.switch_page("pages/3_Performance_Reviews.py").run()
 
     assert not at.exception
     assert not at.error
     # Starts with 4 [DEMO] reviews
     assert len(at.dataframe[0].value) == 4
+    assert "Review ID" in at.dataframe[0].value.columns
+    assert all("_" not in column for column in at.dataframe[0].value.columns)
 
     # Filter by Employee ID 9001
     at.text_input(key="rev_dir_emp").set_value("9001").run()
     assert len(at.dataframe[0].value) == 1
-    assert int(at.dataframe[0].value.iloc[0]["employee_id"]) == 9001
+    assert int(at.dataframe[0].value.iloc[0]["Employee ID"]) == 9001
 
     # Filter by Project 901 (BioSensor Analytics -> reviews 1 and 4)
     at.text_input(key="rev_dir_emp").set_value("")
     at.selectbox(key="rev_dir_proj").set_value(901).run()
-    assert set(at.dataframe[0].value["review_id"].tolist()) == {1, 4}
+    assert set(at.dataframe[0].value["Review ID"].tolist()) == {1, 4}
 
     # Filter by date range (2025 only -> review 4)
     at.checkbox(key="rev_dir_use_dates").set_value(True).run()
     at.date_input(key="rev_dir_start_date").set_value(date(2025, 1, 1))
     at.date_input(key="rev_dir_end_date").set_value(date(2025, 12, 31)).run()
-    assert list(at.dataframe[0].value["review_id"]) == [4]
+    assert list(at.dataframe[0].value["Review ID"]) == [4]
 
     # Empty state when filter matches nothing
     at.text_input(key="rev_dir_emp").set_value("999999").run()
@@ -103,6 +107,7 @@ def test_review_ui_submission_validation_and_updates_mock(monkeypatch: pytest.Mo
     monkeypatch.setattr(shell, "should_use_mock", lambda: True)
     at = AppTest.from_file(APP_ENTRY, default_timeout=20)
     at.run()
+    login_demo(at)
     at.switch_page("pages/3_Performance_Reviews.py").run()
 
     # Employee search helper inside Submit Review expander
@@ -114,16 +119,16 @@ def test_review_ui_submission_validation_and_updates_mock(monkeypatch: pytest.Mo
     at.date_input(key="sub_rev_date").set_value(date(2020, 1, 15))
     next(b for b in at.button if b.label == "Submit Review").click().run()
     assert not at.exception
-    assert any("hire_date" in str(e.value) for e in at.error)
+    assert any("cannot be before the employee's hire date" in str(e.value) for e in at.error)
 
-    # Reject review outside Dim_Date (< 2015-01-01 and > 2035-12-31)
+    # Reject review dates outside the supported range
     at.date_input(key="sub_rev_date").set_value(date(2014, 12, 31))
     next(b for b in at.button if b.label == "Submit Review").click().run()
-    assert any("Dim_Date" in str(e.value) for e in at.error)
+    assert any("Review dates must be between" in str(e.value) for e in at.error)
 
     at.date_input(key="sub_rev_date").set_value(date(2036, 1, 1))
     next(b for b in at.button if b.label == "Submit Review").click().run()
-    assert any("Dim_Date" in str(e.value) for e in at.error)
+    assert any("Review dates must be between" in str(e.value) for e in at.error)
 
     # Reject nonexistent employee
     at.number_input(key="sub_rev_emp_id").set_value(999999).run()
@@ -131,7 +136,7 @@ def test_review_ui_submission_validation_and_updates_mock(monkeypatch: pytest.Mo
     next(b for b in at.button if b.label == "Submit Review").click().run()
     assert any("nonexistent employee" in str(e.value) for e in at.error)
 
-    # Valid submission with "No Project (NULL)"
+    # Valid submission without an associated project
     at.number_input(key="sub_rev_emp_id").set_value(9001).run()
     at.selectbox(key="sub_rev_proj").set_value(0)
     at.date_input(key="sub_rev_date").set_value(date(2025, 6, 15))
@@ -143,7 +148,7 @@ def test_review_ui_submission_validation_and_updates_mock(monkeypatch: pytest.Mo
     next(b for b in at.button if b.label == "Submit Review").click().run()
 
     assert not at.exception
-    assert any("Review ID 5" in str(s.value) and "No Project (NULL)" in str(s.value) for s in at.success)
+    assert any("Review ID 5" in str(s.value) and "No Project" in str(s.value) for s in at.success)
 
     # Inspect & Update Review ID 5 (read-only ID & employee, project changed from NULL -> 901)
     at.number_input(key="rev_detail_lookup_id").set_value(5)
@@ -155,14 +160,14 @@ def test_review_ui_submission_validation_and_updates_mock(monkeypatch: pytest.Mo
     # Invalid update date before hire_date rejected
     at.date_input(key="upd_rev_date_5").set_value(date(2019, 1, 1))
     next(b for b in at.button if b.label == "Save Review Updates").click().run()
-    assert any("hire_date" in str(e.value) for e in at.error)
+    assert any("cannot be before the employee's hire date" in str(e.value) for e in at.error)
 
     # Valid update setting project_id=901 and rating=4
     at.selectbox(key="upd_rev_proj_5").set_value(901)
     at.date_input(key="upd_rev_date_5").set_value(date(2025, 6, 20))
     at.number_input(key="upd_rev_perf_5").set_value(4)
     next(b for b in at.button if b.label == "Save Review Updates").click().run()
-    assert any("Updated Review ID 5" in str(s.value) for s in at.success)
+    assert any("Review 5 updated" in str(s.value) for s in at.success)
 
     rev_mgr = at.session_state[shell.SESSION_STATE_KEY].review_manager
     updated = rev_mgr.get_review(5)
@@ -186,6 +191,7 @@ def test_live_review_ui_and_isolated_cleanup(monkeypatch: pytest.MonkeyPatch) ->
     rev_mgr = None
     try:
         at.run()
+        bind_test_user(at)
         at.switch_page("pages/3_Performance_Reviews.py").run()
         assert not at.exception
         assert not at.error

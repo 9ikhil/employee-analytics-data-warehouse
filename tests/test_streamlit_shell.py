@@ -12,6 +12,7 @@ from streamlit.testing.v1 import AppTest
 from app import shell
 from src.config import ConfigurationError, DatabaseConfig, load_config
 from src.db_manager import DatabaseConnection, DatabaseError
+from auth_support import login_demo
 
 ROOT_DIR = Path(__file__).resolve().parent.parent
 APP_ENTRY = str(ROOT_DIR / "app" / "streamlit_app.py")
@@ -50,18 +51,19 @@ def test_shell_mock_mode_renders_home_and_caches_managers(monkeypatch: pytest.Mo
 
     at = AppTest.from_file(APP_ENTRY, default_timeout=15)
     at.run()
+    login_demo(at)
 
     assert not at.exception
     assert not at.error
     assert call_count["get_managers"] == 1
 
     rendered = _all_rendered_text(at)
-    assert "Employee Analytics & Data Warehouse System" in rendered
-    assert "[DEMO] Mock Mode" in rendered
-    assert "not persisted to MySQL" in rendered
-    assert "Operational Database (`employee_oltp`)" in rendered
-    assert "Analytical Data Warehouse (`employee_dwh`)" in rendered
-    assert "Navigation Guidance" in rendered
+    assert "Employee Analytics & Workforce Management" in rendered
+    assert "[DEMO] Demo Mode" in rendered
+    assert "Changes are temporary" in rendered
+    assert "Your workspace" in rendered
+    for technical_term in ("OLTP", "OLAP", "employee_oltp", "employee_dwh", "DatabaseConnection"):
+        assert technical_term not in rendered
 
     first_state = at.session_state[shell.SESSION_STATE_KEY]
     assert first_state.use_mock is True
@@ -99,7 +101,7 @@ def test_shell_real_mode_caches_connection_and_hides_secrets(monkeypatch: pytest
 
     def fake_get_managers(*, use_mock=None):
         calls["get_managers"] += 1
-        return (MagicMock(), MagicMock(), MagicMock(), MagicMock())
+        return (MagicMock(), MagicMock(), MagicMock(), MagicMock(), MagicMock())
 
     monkeypatch.setattr(shell, "get_managers", fake_get_managers)
 
@@ -112,10 +114,10 @@ def test_shell_real_mode_caches_connection_and_hides_secrets(monkeypatch: pytest
     mock_db.get_connection.assert_called_once_with("oltp")
 
     rendered = _all_rendered_text(at)
-    assert "Real MySQL Database Mode" in rendered
-    assert "mock-mysql.internal:3306" in rendered
-    assert "employee_oltp" in rendered
-    assert "employee_dwh" in rendered
+    assert "Live Workspace" in rendered
+    assert "mock-mysql.internal:3306" not in rendered
+    assert "employee_oltp" not in rendered
+    assert "employee_dwh" not in rendered
     assert secret_pw not in rendered
 
     # Subsequent rerun reuses cached AppShellState and does not reopen connection
@@ -139,7 +141,10 @@ def test_shell_handles_config_and_connection_errors_gracefully(monkeypatch: pyte
 
     assert not at.exception
     assert len(at.error) >= 1
-    assert "Missing or Invalid Database Configuration" in _all_rendered_text(at)
+    rendered = _all_rendered_text(at)
+    assert "Missing or Invalid Database Configuration" in rendered
+    assert "DB_PASSWORD" in rendered
+    assert "Employee Management" not in rendered
     assert at.session_state[shell.SESSION_STATE_KEY].is_ready is False
 
     # Now test DatabaseError redaction when password leaks into driver message
@@ -149,7 +154,11 @@ def test_shell_handles_config_and_connection_errors_gracefully(monkeypatch: pyte
     mock_db.get_connection.side_effect = DatabaseError(f"Access denied with password '{leaked_secret}'")
 
     monkeypatch.setattr(shell, "load_config", lambda *a, **kw: fake_cfg)
-    monkeypatch.setattr(shell, "get_managers", lambda use_mock=None: (MagicMock(), MagicMock(), MagicMock(), MagicMock()))
+    monkeypatch.setattr(
+        shell,
+        "get_managers",
+        lambda use_mock=None: (MagicMock(), MagicMock(), MagicMock(), MagicMock(), MagicMock()),
+    )
     monkeypatch.setattr(shell.DatabaseConnection, "get_instance", classmethod(lambda cls, config=None: mock_db))
 
     at2 = AppTest.from_file(APP_ENTRY, default_timeout=15)
@@ -159,8 +168,10 @@ def test_shell_handles_config_and_connection_errors_gracefully(monkeypatch: pyte
     assert len(at2.error) >= 1
     rendered = _all_rendered_text(at2)
     assert "MySQL Connection Failed" in rendered
+    assert "database service is running and reachable" in rendered
     assert leaked_secret not in rendered
-    assert "***" in rendered
+    assert "Access denied" not in rendered
+    assert "Employee Management" not in rendered
 
 
 @pytest.mark.parametrize(
@@ -182,6 +193,7 @@ def test_multipage_navigation_to_placeholders_in_mock_mode(
     monkeypatch.setattr(shell, "should_use_mock", lambda: True)
     at = AppTest.from_file(APP_ENTRY, default_timeout=15)
     at.run()
+    login_demo(at)
     assert not at.exception
 
     at.switch_page(page_rel_path).run()
@@ -190,7 +202,7 @@ def test_multipage_navigation_to_placeholders_in_mock_mode(
     assert not at.error
     rendered = _all_rendered_text(at)
     assert expected_heading in rendered
-    assert "[DEMO] Mock Mode" in rendered
+    assert "[DEMO] Demo Mode" in rendered
     assert expected_marker.lower() in rendered.lower()
 
 
@@ -213,7 +225,7 @@ def test_live_real_mode_home_page_initializes_against_local_mysql(monkeypatch: p
         assert state.use_mock is False
         assert state.is_ready is True
         rendered = _all_rendered_text(at)
-        assert "Real MySQL Database Mode" in rendered
+        assert "Live Workspace" in rendered
         assert cfg.password not in rendered
         assert not os.getenv("DB_PASSWORD") or os.getenv("DB_PASSWORD") not in rendered
     finally:
